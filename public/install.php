@@ -59,12 +59,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$blocking) {
 }
 $guessUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
 ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installation · <?= PRODUCT_NAME ?></title>
-<link rel="icon" href="assets/yasmo/yasmo-icone-32.png">
+<link rel="icon" href="assets/yasmo/yasmo-icone-app-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="assets/app.css">
 <style>:root{--brun:#0F4C45;--accent:#0F4C45;--accent-ink:#FAF8F3;--brun-2:#147A5A;--sable:#1FA37A;--sable-clair:#E3F2EC;--bg:#FAF8F3;--ink:#0F4C45;--muted:#58665F;--line:#E4DFD3;--focus:#178A66;
 --f-display:"Poppins",system-ui,sans-serif;--f-body:"Inter",system-ui,sans-serif}</style></head>
 <body><div class="login" style="place-items:start center"><div class="box" style="max-width:760px;text-align:left">
-<img src="assets/yasmo/yasmo-logo.svg" alt="<?= PRODUCT_NAME ?>" style="width:200px">
+<img src="assets/yasmo/yasmo-logo-horizontal-clair.svg" alt="<?= PRODUCT_NAME ?>" style="width:200px">
 <h2>Installation de <?= PRODUCT_NAME ?></h2>
 <div class="tbl-wrap"><table><tbody><?php foreach ($checks as [$l, $ok, $d]): ?><tr><td><?= e($l) ?><br><span class="muted small"><?= e($d) ?></span></td><td class="r"><?= $ok ? '<span class="pill p-ok">OK</span>' : '<span class="pill p-bad">À corriger</span>' ?></td></tr><?php endforeach ?></tbody></table></div>
 <?php if ($blocking): ?><div class="flash bad">Corrigez les points en rouge (cPanel → Sélectionner une version de PHP → Extensions), puis rechargez la page.</div><?php else: ?>

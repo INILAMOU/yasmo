@@ -126,7 +126,7 @@ function institut(): string { return (string) setting('nom_institut', '') ?: PRO
 
 /* ---------- dates, heures, montants ---------- */
 function today(): string { return date('Y-m-d'); }
-/** La séance (date + heure d'Alger) a-t-elle commencé ? On ne pointe jamais avant l'heure. */
+/** La séance (date + heure de l'institut) a-t-elle commencé ? On ne pointe jamais avant l'heure. */
 function has_started(string $date, int $startMin): bool { return strtotime(sprintf('%s %02d:%02d:00', $date, intdiv($startMin, 60), $startMin % 60)) <= time(); }
 function not_started_msg(string $date, int $startMin, string $what = 'La séance'): string { return "$what n'a pas encore commencé (début le " . date('d/m', strtotime($date)) . ' à ' . sprintf('%02d:%02d', intdiv($startMin, 60), $startMin % 60) . ') : on ne peut pas la pointer avant son heure.'; }
 function now_utc(): string { return gmdate('Y-m-d H:i:s'); }

@@ -2,7 +2,7 @@
 (function () {
   const form = document.getElementById('wiz');
   const embedded = window.parent !== window;
-  const tell = msg => { if (embedded) window.parent.postMessage(Object.assign({ elanis: true }, msg), '*'); };
+  const tell = msg => { if (embedded) window.parent.postMessage(Object.assign({ yasmo: true }, msg), '*'); };
 
   // Hauteur envoyée à la page du site qui affiche le formulaire, pour que le cadre s'ajuste.
   if (embedded && 'ResizeObserver' in window) {
@@ -20,7 +20,7 @@
   const subjects = [...form.querySelectorAll('[data-subject]')];
   const days = [...form.querySelectorAll('[data-day]')];
   const txt = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : '';
-  const chipText = input => window.elanisDispo.chipText(input);
+  const chipText = input => window.yasmoDispo.chipText(input);
   let cur = 0;
 
   // En cas d'erreur renvoyée par le serveur, revenir à l'étape concernée.
@@ -30,7 +30,7 @@
     cur = /formation/i.test(t) ? 1 : /jour/i.test(t) ? 2 : /âge|nom de l'élève/i.test(t) ? 0 : /WhatsApp|conditions|ouverte/i.test(t) ? 3 : 0;
   }
 
-  const D = window.elanisDispo;
+  const D = window.yasmoDispo;
   const isPicked = D.isPicked;
   const refresh = () => D.refresh(form);
 

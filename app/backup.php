@@ -6,7 +6,7 @@ function backup_now(): string
     if (!is_dir($dir)) mkdir($dir, 0750, true);
     $file = $dir . '/yasmo-' . date('Y-m-d-His') . '.sql.gz';
     $gz = gzopen($file, 'wb6');
-    gzwrite($gz, "-- Sauvegarde Institut El Anis " . date('c') . "\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
+    gzwrite($gz, "-- Sauvegarde Yasmo " . date('c') . "\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
     $pdo = db();
     foreach (array_keys(schema()) as $table) {
         gzwrite($gz, "\nDELETE FROM `$table`;\n");

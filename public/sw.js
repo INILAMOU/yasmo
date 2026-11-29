@@ -1,9 +1,9 @@
-/* Institut El Anis : service worker.
+/* Yasmo : service worker.
    - Notifications : l'appareil est réveillé par un push vide ; on va chercher ses notifications auprès de l'application.
    - Hors connexion : une page simple au lieu de l'erreur du navigateur. Aucune donnée personnelle n'est mise en cache. */
 const OFFLINE = 'yasmo-offline-v1';
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(OFFLINE).then(c => c.addAll(['offline.html', 'assets/icon-192.png'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(OFFLINE).then(c => c.addAll(['offline.html', 'assets/yasmo/yasmo-icone-app-192.png'])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== OFFLINE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -22,9 +22,9 @@ self.addEventListener('push', e => {
         list = (await r.json()).notifications || [];
       }
     } catch (err) { list = []; }
-    if (!list.length) list = [{ title: 'Institut El Anis', body: 'Vous avez une nouvelle notification.', url: 'index.php', tag: 'yasmo' }];
+    if (!list.length) list = [{ title: 'Notification', body: 'Vous avez une nouvelle notification.', url: 'index.php', tag: 'yasmo' }];
     await Promise.all(list.map(n => self.registration.showNotification(n.title, {
-      body: n.body, tag: n.tag, icon: 'assets/icon-192.png', badge: 'assets/favicon.png', data: { url: n.url }, lang: 'fr'
+      body: n.body, tag: n.tag, icon: 'assets/yasmo/yasmo-icone-app-192.png', badge: 'assets/yasmo/yasmo-icone-app-32.png', data: { url: n.url }, lang: 'fr'
     })));
   })());
 });

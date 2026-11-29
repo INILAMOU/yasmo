@@ -53,7 +53,7 @@ function parse_courses_text(string $t): array
 }
 
 /** Enregistre une demande et calcule ses créneaux. Renvoie l'id, ou null si la clé source existe déjà. */
-/** Champs d'une demande calculés depuis une saisie (élève, formation et ses parties, rythme, disponibilités converties en heure d'Alger). */
+/** Champs d'une demande calculés depuis une saisie (élève, formation et ses parties, rythme, disponibilités converties en heure de l'institut). */
 function request_fields(array $f): array
 {
     $alert = null;
@@ -61,10 +61,10 @@ function request_fields(array $f): array
     $course = !empty($f['course_id']) ? (courses()[(int) $f['course_id']] ?? null) : course_by_label((string) ($f['course_label'] ?? ''));
     // Fuseau : celui du navigateur (formulaire en ligne) s'il est valide, sinon celui déduit de l'indicatif.
     $tz = (!empty($f['tz']) && in_array($f['tz'], timezone_identifiers_list(), true)) ? $f['tz'] : tz_from_tel($phone);
-    $offset = offset_vs_alger($tz);
+    $offset = offset_vs_ref($tz);
     $wishLocal = $f['wish_min'] ?? null;
-    // Plages horaires (heure de l'élève) → heure d'Alger. [début, fin] = tous les jours ; [jour, début, fin] = ce jour-là.
-    $ro = !empty($f['wish_is_alger']) ? 0 : $offset;
+    // Plages horaires (heure de l'élève) → heure de l'institut. [début, fin] = tous les jours ; [jour, début, fin] = ce jour-là.
+    $ro = !empty($f['wish_is_ref']) ? 0 : $offset;
     $ranges = normalize_ranges($f['ranges'] ?? [], $ro);
     if ($ranges && $wishLocal === null) { $r0 = end($f['ranges']); $wishLocal = (int) ((count($r0) === 3 ? $r0[1] + $r0[2] : $r0[0] + $r0[1]) / 2); }
     $rangeDays = array_values(array_unique(array_filter(array_column($ranges, 0), fn($d) => $d !== null)));
@@ -86,7 +86,7 @@ function request_fields(array $f): array
         'audience' => $f['audience'] ?? null, 'gender' => $f['gender'] ?? null, 'age' => ($f['age'] ?? '') !== '' && $f['age'] !== null ? (int) $f['age'] : null, 'level' => $f['level'] ?? null,
         'course_id' => $course['id'] ?? null, 'course_label' => mb_substr($label, 0, 190), 'type' => $f['type'] ?? 'Individuel',
         'sessions_week' => max(1, (int) ($f['sessions_week'] ?? 1)), 'minutes' => max(15, (int) ($f['minutes'] ?? 60)),
-        'days' => implode(',', $f['days'] ?? []), 'wish_min' => $wishLocal === null ? null : ((int) $wishLocal - (!empty($f['wish_is_alger']) ? 0 : $offset) + 1440) % 1440,
+        'days' => implode(',', $f['days'] ?? []), 'wish_min' => $wishLocal === null ? null : ((int) $wishLocal - (!empty($f['wish_is_ref']) ? 0 : $offset) + 1440) % 1440,
         'offset_min' => $offset, 'wish_text' => $f['wish_text'] ?? null, 'alert' => $alert, 'trial' => !empty($f['trial']) ? 1 : 0,
     ];
 }
@@ -135,12 +135,12 @@ function delete_request(int $id): string
     audit('demande_supprimee', 'DEM ' . $r['code'] . ' ' . $r['name'] . ' (' . $r['status'] . ')');
     return 'Demande ' . $r['code'] . ' (' . $r['name'] . ') supprimée.';
 }
-/** Valeurs d'une demande au format du formulaire de saisie (pour la modifier). Disponibilités rendues en heure d'Alger. */
+/** Valeurs d'une demande au format du formulaire de saisie (pour la modifier). Disponibilités rendues en heure de l'institut. */
 function request_to_form(array $r): array
 {
     [$sf, $sl] = $r['first_name'] !== null || $r['last_name'] !== null ? [(string) $r['first_name'], (string) $r['last_name']] : split_name((string) $r['name']);
     $old = ['name' => $r['name'], 'first_name' => $sf, 'last_name' => $sl, 'phone' => $r['phone'], 'email' => $r['email'], 'parent_name' => $r['parent_name'], 'age' => (string) ($r['age'] ?? ''),
-        'gender' => $r['gender'], 'audience' => $r['audience'], 'wish_text' => $r['wish_text'], 'wish_tz' => 'alger', 'trial' => !empty($r['trial']) ? '1' : ''];
+        'gender' => $r['gender'], 'audience' => $r['audience'], 'wish_text' => $r['wish_text'], 'wish_tz' => 'ref', 'trial' => !empty($r['trial']) ? '1' : ''];
     $topics = request_topics($r);
     if ($topics) {
         $sid = (int) courses()[$topics[0]]['subject_id'];
@@ -159,7 +159,7 @@ function request_to_form(array $r): array
     return $old;
 }
 
-/** Convertit des plages (heure de l'élève) vers l'heure d'Alger, rattache au bon jour si l'heure passe minuit, et fusionne les plages qui se touchent. */
+/** Convertit des plages (heure de l'élève) vers l'heure de l'institut, rattache au bon jour si l'heure passe minuit, et fusionne les plages qui se touchent. */
 function normalize_ranges(array $in, int $offset): array
 {
     $by = [];
@@ -249,7 +249,7 @@ function request_from_post(): array
         'gender' => in_array(post('gender'), GENRES, true) ? post('gender') : null, 'level' => in_array(post('level'), niveaux(), true) ? post('level') : null,
         'course_id' => (int) post('course_id'), 'type' => in_array(post('type'), TYPES, true) ? post('type') : 'Individuel',
         'sessions_week' => (int) post('sessions_week', 1), 'minutes' => (int) post('minutes', 60), 'days' => array_values(array_filter($days, fn($d) => $d >= 0 && $d < 7)),
-        'ranges' => ranges_from_post(), 'wish_min' => post('wish') ? to_min((string) post('wish')) : (ranges_from_post() ? null : 18 * 60), 'wish_is_alger' => post('wish_tz') === 'alger', 'wish_text' => (string) post('wish_text', ''),
+        'ranges' => ranges_from_post(), 'wish_min' => post('wish') ? to_min((string) post('wish')) : (ranges_from_post() ? null : 18 * 60), 'wish_is_ref' => post('wish_tz') === 'ref', 'wish_text' => (string) post('wish_text', ''),
     ];
 }
 function request_form_fields(array $opts = []): string
@@ -270,7 +270,7 @@ function request_form_fields(array $opts = []): string
     foreach (JOURS as $i => $j) $days .= '<label class="c"><input type="checkbox" name="days[]" value="' . $i . '"> ' . $j . '</label>';
     $plages = '';
     foreach (plages() as $k => [$l, $a, $b]) $plages .= '<label class="c"><input type="checkbox" name="plages[]" value="' . $k . '"> ' . e($l) . ' (' . (int) ($a / 60) . '–' . (int) ($b / 60) . ' h)</label>';
-    $tzChoice = !empty($opts['alger_choice']) ? '<label class="f">Heure exprimée en<select name="wish_tz"><option value="local">heure de l\'élève</option><option value="alger">heure d\'Alger</option></select></label>' : '';
+    $tzChoice = !empty($opts['ref_choice']) ? '<label class="f">Heure exprimée en<select name="wish_tz"><option value="local">heure de l\'élève</option><option value="ref">' . heure_ref() . '</option></select></label>' : '';
     return '<div class="form">' . $who . '
       <label class="f">Âge<input type="number" name="age" min="3" max="99"></label>
       <label class="f">Public<select name="audience">' . options_html(publics()) . '</select></label>

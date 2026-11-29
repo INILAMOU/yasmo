@@ -6,8 +6,8 @@ return [
     'db' => [
         'driver'   => 'mysql',          // 'mysql' (MariaDB) en production
         'host'     => 'localhost',
-        'name'     => 'cpaneluser_elanis',
-        'user'     => 'cpaneluser_elanis',
+        'name'     => 'cpaneluser_yasmo',
+        'user'     => 'cpaneluser_yasmo',
         'password' => '',
     ],
     // Adresse publique de l'application, sans barre finale

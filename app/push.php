@@ -51,7 +51,7 @@ function vapid_header(string $endpoint): string
     [$priv, $pub] = vapid_keys();
     $p = parse_url($endpoint);
     $aud = $p['scheme'] . '://' . $p['host'] . (isset($p['port']) ? ':' . $p['port'] : '');
-    $mail = (string) setting('email_institut', '') ?: 'contact@institutelanis.com';
+    $mail = (string) setting('email_institut', '') ?: (string) val('SELECT email FROM admins ORDER BY id LIMIT 1');
     $h = b64u(json_encode(['typ' => 'JWT', 'alg' => 'ES256']));
     $c = b64u(json_encode(['aud' => $aud, 'exp' => time() + 12 * 3600, 'sub' => 'mailto:' . $mail]));
     if (!openssl_sign("$h.$c", $der, $priv, OPENSSL_ALGO_SHA256)) throw new RuntimeException('Signature VAPID impossible.');
@@ -149,7 +149,7 @@ function push_cleanup(): void
 /* ---------- rappel avant le cours ---------- */
 /** Minutes avant le cours (0 = pas de rappel). */
 function reminder_minutes(): int { return max(0, (int) setting('rappel_minutes', '15')); }
-/** Envoie les rappels des séances et essais qui commencent dans les N prochaines minutes (heure d'Alger). Appelé par « cron.php rappels ». Renvoie le nombre de notifications. */
+/** Envoie les rappels des séances et essais qui commencent dans les N prochaines minutes (heure de l'institut). Appelé par « cron.php rappels ». Renvoie le nombre de notifications. */
 function send_reminders(?int $nowTs = null): int
 {
     $min = reminder_minutes();
@@ -167,22 +167,22 @@ function send_reminders(?int $nowTs = null): int
         $in = (int) $s['start_min'] - $nowMin;
         $when = $in <= 1 ? 'maintenant' : "dans $in min";
         if ($s['family_id']) $n += notify('famille', (int) $s['family_id'], 'Cours ' . $when . ' : ' . first_name(['name' => $s['sn']]), $s['cn'] . ' avec ' . $s['tn'] . ' à ' . hm_family((int) $s['start_min'], $s) . '. Ouvrez l\'application pour rejoindre le cours.', 'index.php?p=famille', 'rap-s' . $s['id']);   // l'accueil famille montre le prochain cours et son lien
-        $n += notify('enseignant', (int) $s['teacher_id'], 'Cours ' . $when . ' : ' . $s['sn'], $s['cn'] . ' à ' . hm((int) $s['start_min']) . ' (heure d\'Alger).', 'index.php?p=prof#se' . $s['id'], 'rap-s' . $s['id']);
+        $n += notify('enseignant', (int) $s['teacher_id'], 'Cours ' . $when . ' : ' . $s['sn'], $s['cn'] . ' à ' . hm((int) $s['start_min']) . ' (' . heure_ref() . ').', 'index.php?p=prof#se' . $s['id'], 'rap-s' . $s['id']);
     }
     foreach (rows('SELECT * FROM trials WHERE date = ? AND status = ? AND start_min > ? AND start_min <= ?', [$today, ST_PREVUE, $from - 1, $to]) as $t) {
         $in = (int) $t['start_min'] - $nowMin;
-        $n += notify('enseignant', (int) $t['teacher_id'], "Séance d'essai " . ($in <= 1 ? 'maintenant' : "dans $in min") . ' : ' . $t['name'], $t['course_label'] . ' à ' . hm((int) $t['start_min']) . ' (heure d\'Alger).', 'index.php?p=prof#es' . $t['id'], 'rap-t' . $t['id']);
+        $n += notify('enseignant', (int) $t['teacher_id'], "Séance d'essai " . ($in <= 1 ? 'maintenant' : "dans $in min") . ' : ' . $t['name'], $t['course_label'] . ' à ' . hm((int) $t['start_min']) . ' (' . heure_ref() . ').', 'index.php?p=prof#es' . $t['id'], 'rap-t' . $t['id']);
         if ($t['student_id'] && ($fid = (int) val('SELECT family_id FROM students WHERE id = ?', [$t['student_id']]))) $n += notify('famille', $fid, "Séance d'essai " . ($in <= 1 ? 'maintenant' : "dans $in min"), $t['course_label'] . '. Ouvrez l\'application pour rejoindre le cours.', 'index.php?p=famille', 'rap-t' . $t['id']);
     }
     // les appareils qui n'ont pas répondu tout à l'heure sont réveillés à nouveau
     foreach (rows('SELECT DISTINCT s.* FROM push_subs s JOIN push_queue q ON q.sub_id = s.id WHERE q.delivered_at IS NULL AND q.created_at > ? AND q.created_at < ?', [gmdate('Y-m-d H:i:s', $now - 3600), gmdate('Y-m-d H:i:s', $now - 240)]) as $s) push_wake($s);
     return $n;
 }
-/** Heure du cours dans le fuseau de la famille (d'après son numéro de téléphone), sinon heure d'Alger. */
+/** Heure du cours dans le fuseau de la famille (d'après son numéro de téléphone), sinon heure de l'institut. */
 function hm_family(int $startMin, array $s): string
 {
     $tel = (string) val('SELECT phone FROM families WHERE id = ?', [(int) $s['family_id']]);
-    $off = $tel !== '' ? offset_vs_alger(tz_from_tel($tel), $s['date']) : 0;
-    if (!$off) return hm($startMin) . " (heure d'Alger)";
+    $off = $tel !== '' ? offset_vs_ref(tz_from_tel($tel), $s['date']) : 0;
+    if (!$off) return hm($startMin) . " (" . heure_ref() . ")";
     return hm((($startMin + $off) % 1440 + 1440) % 1440) . ' (votre heure)';
 }

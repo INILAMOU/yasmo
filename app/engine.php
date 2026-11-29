@@ -105,7 +105,7 @@ function request_holds(int $exceptReq = 0): array
     }
     return $out;
 }
-/** « jeudi 13/11 à 18:00 » (heure d'Alger). */
+/** « jeudi 13/11 à 18:00 » (heure de l'institut). */
 function hold_until_label(string $utc): string
 {
     $ts = strtotime($utc . ' UTC');
@@ -435,7 +435,7 @@ function compute_options(array $r): array
     $res['alert'] = implode(' ', $notes);
     return $res;
 }
-/** "5:840-960,6:480-720" → [[5,840,960],[6,480,720]] ; sans jour ("480-720") : valable tous les jours (jour null). Minutes en heure d'Alger. */
+/** "5:840-960,6:480-720" → [[5,840,960],[6,480,720]] ; sans jour ("480-720") : valable tous les jours (jour null). Minutes en heure de l'institut. */
 function parse_ranges(?string $s): array
 {
     $out = [];
@@ -513,7 +513,7 @@ function search_slots(array $forms, array $p): array
     $saved = $_POST; $_POST = $p; $dispos = posted_dispos(); $_POST = $saved;
     $base = ['name' => 'Recherche', 'phone' => '', 'tz' => $tz, 'age' => $age,
         'audience' => in_array($p['audience'] ?? '', publics(), true) ? $p['audience'] : audience_for_age($age),
-        'gender' => in_array($p['gender'] ?? '', GENRES, true) ? $p['gender'] : null, 'wish_is_alger' => ($p['wish_tz'] ?? '') === 'alger'] + dispos_base($dispos);
+        'gender' => in_array($p['gender'] ?? '', GENRES, true) ? $p['gender'] : null, 'wish_is_ref' => ($p['wish_tz'] ?? '') === 'ref'] + dispos_base($dispos);
     if (!$base['ranges']) $base['wish_min'] = 18 * 60;
     $out = [];
     foreach ($forms as $sid => $f) {
@@ -1338,7 +1338,7 @@ function trial_suggestions(array $r, int $max = 8): array
     usort($out, fn($a, $b) => [$a['date'], $a['debut']] <=> [$b['date'], $b['debut']]);
     return $out;
 }
-/** Programme (ou déplace) une séance d'essai. $d : request_id ou name/phone/course_id, teacher_id, date, start (minutes, heure d'Alger), id pour déplacer. */
+/** Programme (ou déplace) une séance d'essai. $d : request_id ou name/phone/course_id, teacher_id, date, start (minutes, heure de l'institut), id pour déplacer. */
 function save_trial(array $d): array
 {
     $tid = (int) ($d['teacher_id'] ?? 0);
@@ -1389,7 +1389,7 @@ function save_trial(array $d): array
         $code = $t['code'];
     } else {
         [$id, $code] = insert_coded('trials', 'ESS', $row + ['request_id' => $r['id'] ?? null, 'student_id' => $r['student_id'] ?? ($d['student_id'] ?? null), 'name' => $name, 'phone' => $phone,
-            'offset_min' => $r ? (int) $r['offset_min'] : offset_vs_alger(tz_from_tel($phone)), 'course_id' => $courseId,
+            'offset_min' => $r ? (int) $r['offset_min'] : offset_vs_ref(tz_from_tel($phone)), 'course_id' => $courseId,
             'course_label' => $r['course_label'] ?? courses()[$courseId]['name'], 'status' => ST_PREVUE, 'created_at' => now_utc(),
             'paid' => ($why = trial_paid_reason($sid0, $phone, $name)) !== null ? 1 : 0]);
         audit('essai', "$code $name $date " . hm($start) . ($why ? ' (payant)' : ''));
@@ -1640,7 +1640,7 @@ function set_trial_paid(int $id, bool $paid): void
 /** Message à la famille quand le tarif d'un essai pointé change. */
 function msg_trial_tarif(array $t): string
 {
-    $detail = (int) $t['paid'] ? 'cette séance est payante, la participation est de ' . number_format(trial_price($t), 2, ',', ' ') . ' €.' : 'cette séance vous est finalement offerte, aucune participation n\'est due.';
+    $detail = (int) $t['paid'] ? 'cette séance est payante, la participation est de ' . money(trial_price($t)) . '.' : 'cette séance vous est finalement offerte, aucune participation n\'est due.';
     return tpl('essai_tarif', ['prenom' => first_name($t), 'formation' => $t['course_label'], 'date' => fdl($t['date']), 'detail' => $detail]);
 }
 /** Demandes en cours du même élève vers lesquelles l'essai peut être déplacé (autre formation). */
@@ -1682,7 +1682,7 @@ function move_trial_course(int $id, string $target): array
 }
 
 /* ---------- emploi du temps de l'élève (éviter deux cours au même moment) ---------- */
-/** Créneaux hebdomadaires déjà pris par cet élève : ses inscriptions actives et ses autres demandes en cours (créneau coché). Heure d'Alger. */
+/** Créneaux hebdomadaires déjà pris par cet élève : ses inscriptions actives et ses autres demandes en cours (créneau coché). Heure de l'institut. */
 function student_week_busy(?int $studentId, string $phone, string $name, int $exceptRequest = 0, int $exceptEnr = 0): array
 {
     $out = [];
@@ -1733,14 +1733,14 @@ function trial_price(array $t): float
 }
 function msg_trial(array $t): string
 {
-    $off = $t['phone'] ? offset_vs_alger(tz_from_tel((string) $t['phone']), $t['date']) : (int) $t['offset_min'];
+    $off = $t['phone'] ? offset_vs_ref(tz_from_tel((string) $t['phone']), $t['date']) : (int) $t['offset_min'];
     $link = teacher_room((int) $t['teacher_id']);
     $tn = teacher_name((int) $t['teacher_id']);
     $paid = !empty($t['paid']);
     $prix = $paid ? trial_price($t) : (float) setting('prix_essai', '0');
     $with = array_map(fn($x) => first_name($x), trial_partners($t));
     return tpl(!empty($t['rescheduled_at']) ? 'essai_report' : 'essai', ['prenom' => first_name($t), 'formation' => $t['course_label'] . ($with ? ' en binôme avec ' . implode(' et ', $with) : ''), 'duree' => $t['minutes'], 'date' => mb_strtolower(date_longue($t['date'])),
-        'heure' => hfr((int) $t['start_min'] + $off) . ($off ? ' chez vous (' . hfr((int) $t['start_min']) . " heure d'Alger)" : ''),
+        'heure' => hfr((int) $t['start_min'] + $off) . ($off ? ' chez vous (' . hfr((int) $t['start_min']) . " " . heure_ref() . ")" : ''),
         'enseignant' => $tn, 'enseignant_prenom' => explode(' ', trim($tn))[0], 'la_titre' => la_titre((int) $t['teacher_id']),
         'prix' => $prix > 0 ? '💶 Participation : ' . money($prix) . ".\n" : ($paid ? "💶 Cette séance d'essai est payante : le tarif d'un cours, au prorata de sa durée.\n" : "🎁 Cette séance est offerte.\n"), 'lien' => meeting_line($link)]);
 }
@@ -1798,7 +1798,7 @@ function teacher_change_candidates(int $eid): array
     usort($out, fn($a, $b) => [$b['free'], $a['t']['students']] <=> [$a['free'], $b['t']['students']]);
     return $out;
 }
-/** Autres enseignantes et créneaux selon les disponibilités de la demande d'origine ($ranges : disponibilités corrigées, heure d'Alger). */
+/** Autres enseignantes et créneaux selon les disponibilités de la demande d'origine ($ranges : disponibilités corrigées, heure de l'institut). */
 function teacher_change_options(int $eid, ?array $ranges = null): array
 {
     $e = row('SELECT * FROM enrollments WHERE id = ?', [$eid]);
@@ -1843,8 +1843,8 @@ function msg_teacher_change(int $eid): string
     if (!$e) return '';
     $sch = row('SELECT * FROM schedules WHERE enrollment_id = ? ORDER BY id DESC LIMIT 1', [$eid]);
     $slots = json_decode($sch['slots'] ?? '[]', true) ?: [];
-    $off = offset_vs_alger(tz_from_tel((string) $e['phone']));
-    $liste = implode("\n", array_map(fn($sl) => '- ' . JOURS[(int) $sl['jour']] . ' à ' . hfr((int) $sl['debut'] + $off) . slot_note($sl) . ($off ? ' chez vous (' . hfr((int) $sl['debut']) . " heure d'Alger)" : ''), $slots));
+    $off = offset_vs_ref(tz_from_tel((string) $e['phone']));
+    $liste = implode("\n", array_map(fn($sl) => '- ' . JOURS[(int) $sl['jour']] . ' à ' . hfr((int) $sl['debut'] + $off) . slot_note($sl) . ($off ? ' chez vous (' . hfr((int) $sl['debut']) . " " . heure_ref() . ")" : ''), $slots));
     $first = row('SELECT date FROM sessions WHERE enrollment_id = ? AND status = ? AND teacher_id = ? AND date >= ? ORDER BY date, start_min LIMIT 1', [$eid, ST_PREVUE, (int) $e['teacher_id'], today()]);
     $title = teacher_title((int) $e['teacher_id']);
     $link = zoom_link_for($eid);
@@ -1863,7 +1863,7 @@ function payroll_closed(string $month, int $tid): bool
 /** 'seance' : payé à l'heure de cours, quel que soit le nombre d'élèves (une séance de groupe compte une fois) ;
  *  'eleve'  : payé à l'heure et par élève (une séance de groupe compte autant de fois qu'il y a d'élèves). */
 function pay_mode(): string { return setting('mode_remuneration', 'seance') === 'eleve' ? 'eleve' : 'seance'; }
-function pay_currency(): string { return trim((string) setting('devise_salaires', '€')) ?: '€'; }
+function pay_currency(): string { return trim((string) setting('devise_salaires', '')) ?: devise_eleves(); }
 const PAY_KEYS = ['Individuel' => 'remu_ind', 'Binôme' => 'remu_bin', 'Collectif' => 'remu_col'];
 /** Tarifs communs à toutes les enseignantes, par type de cours (null = pas défini). */
 function common_rates(): array
@@ -2074,8 +2074,8 @@ function msg_proposal(array $r): string
     $o = (json_decode((string) $r['options'], true) ?: [])[(int) $r['choice']] ?? null;
     if (!$o) return '';
     $off = (int) $r['offset_min'];
-    $liste = implode("\n", array_map(fn($s) => '- ' . JOURS[$s['jour']] . ' à ' . hfr((int) $s['debut'] + $off) . slot_note($s) . ($off ? ' chez vous (' . hfr((int) $s['debut']) . " heure d'Alger)" : ' (votre heure)'), $o['slots']));
-    $cr = implode(' et ', array_map(fn($s) => JOURS[$s['jour']] . ' à ' . hm((int) $s['debut']) . slot_note($s) . " (heure d'Alger" . ($off ? ', soit ' . hm((int) $s['debut'] + $off) . ' chez vous' : '') . ')', $o['slots']));
+    $liste = implode("\n", array_map(fn($s) => '- ' . JOURS[$s['jour']] . ' à ' . hfr((int) $s['debut'] + $off) . slot_note($s) . ($off ? ' chez vous (' . hfr((int) $s['debut']) . " " . heure_ref() . ")" : ' (votre heure)'), $o['slots']));
+    $cr = implode(' et ', array_map(fn($s) => JOURS[$s['jour']] . ' à ' . hm((int) $s['debut']) . slot_note($s) . " (" . heure_ref() . ($off ? ', soit ' . hm((int) $s['debut'] + $off) . ' chez vous' : '') . ')', $o['slots']));
     $newStudent = fee_due(request_student($r));
     return tpl('proposition', ['prenom' => first_name($r), 'formation' => $r['course_label'], 'type' => mb_strtolower($r['type']), 'enseignant' => $o['nom'], 'creneaux' => $cr,
         'enseignant_prenom' => explode(' ', trim($o['nom']))[0], 'la_titre' => (title_is_male(teacher_title((int) $o['tid'])) ? 'le ' : 'la ') . teacher_title((int) $o['tid']), 'creneaux_liste' => $liste, 'duree_texte' => duree_fr((int) $r['minutes']),
@@ -2136,10 +2136,10 @@ function msg_confirmation(array $r): string
     }
     $first = row('SELECT * FROM sessions WHERE enrollment_id = ? AND status = ? ORDER BY date, start_min LIMIT 1', [$e['id'], ST_PREVUE]);
     $lien = zoom_link_for((int) $e['id']);
-    $off = offset_vs_alger(tz_from_tel((string) $r['phone']), $first['date'] ?? null);
+    $off = offset_vs_ref(tz_from_tel((string) $r['phone']), $first['date'] ?? null);
     $tn = teacher_name((int) $e['teacher_id']);
     return tpl('confirmation', ['eleve' => $r['name'], 'enseignant' => $tn, 'enseignant_prenom' => explode(' ', trim($tn))[0], 'la_titre' => la_titre((int) $e['teacher_id']),
-        'premiere' => $first ? date_longue($first['date']) . ' à ' . hfr((int) $first['start_min'] + $off) . ($off ? ' chez vous (' . hfr((int) $first['start_min']) . " heure d'Alger)" : '') : 'à venir',
+        'premiere' => $first ? date_longue($first['date']) . ' à ' . hfr((int) $first['start_min'] + $off) . ($off ? ' chez vous (' . hfr((int) $first['start_min']) . " " . heure_ref() . ")" : '') : 'à venir',
         'lien' => meeting_line($lien), 'acces' => confirmation_access($r)]);
 }
 /**
@@ -2280,15 +2280,16 @@ function slots_overlap(array $slots, int $minutes): ?string
     return null;
 }
 /** Saisie des créneaux de la semaine : 14 au maximum (plusieurs le même jour s'ils ne se chevauchent pas) ; les lignes remplies + une vide, les autres s'ajoutent avec « + Ajouter un créneau ». */
-function slot_rows_html(array $cur, string $note = "Heure d'Alger. Un créneau = une séance par semaine. Deux séances le même jour sont possibles si elles ne se chevauchent pas. « Durée du forfait » = la durée choisie pour la formation ; choisissez une durée pour qu'un créneau soit plus court ou plus long que les autres."): string
+function slot_rows_html(array $cur, ?string $note = null): string
 {
+    $note ??= ucfirst(heure_ref()) . ". Un créneau = une séance par semaine. Deux séances le même jour sont possibles si elles ne se chevauchent pas. « Durée du forfait » = la durée choisie pour la formation ; choisissez une durée pour qu'un créneau soit plus court ou plus long que les autres.";
     $cur = array_values($cur);
     $shown = min(MAX_SLOTS, max(1, count($cur) + 1));
     $h = '<div class="wide slot-list" data-slot-list>';
     for ($i = 0; $i < MAX_SLOTS; $i++) {
         $sl = $cur[$i] ?? null;
         $h .= '<div class="slot-row"' . ($i >= $shown ? ' hidden' : '') . '><span class="slot-n">Créneau ' . ($i + 1) . '</span><select name="slot_day[]" aria-label="Jour du créneau ' . ($i + 1) . '"><option value="">— jour —</option>' . jours_options($sl ? (int) ($sl['jour'] ?? $sl[0]) : null) . '</select>'
-            . '<input type="time" name="slot_time[]" step="900" aria-label="Heure du créneau ' . ($i + 1) . ' (Alger)" value="' . ($sl ? hm((int) ($sl['debut'] ?? $sl[1])) : '') . '">'
+            . '<input type="time" name="slot_time[]" step="900" aria-label="Heure du créneau ' . ($i + 1) . ' (' . tz_city() . ')" value="' . ($sl ? hm((int) ($sl['debut'] ?? $sl[1])) : '') . '">'
             . '<select name="slot_dur[]" aria-label="Durée du créneau ' . ($i + 1) . '" title="Durée de cette séance"><option value="">Durée du forfait</option>' . options_html(array_combine(SLOT_DURATIONS, array_map(fn($m) => duree_fr($m), SLOT_DURATIONS)), $sl && !empty($sl['duree']) ? (int) $sl['duree'] : null) . '</select></div>';
     }
     return $h . '<div><button type="button" class="btn small ghost" data-add-slot' . ($shown >= MAX_SLOTS ? ' hidden' : '') . '>+ Ajouter un créneau</button></div><p class="muted small" style="margin:2px 0 0">' . e($note) . '</p></div>';
@@ -2960,8 +2961,8 @@ function msg_reprise(int $eid): string
         JOIN teachers t ON t.id = e.teacher_id JOIN courses c ON c.id = e.course_id WHERE e.id = ?', [$eid]);
     if (!$e) return '';
     $sch = row('SELECT * FROM schedules WHERE enrollment_id = ? ORDER BY id DESC LIMIT 1', [$eid]);
-    $off = offset_vs_alger(tz_from_tel((string) $e['phone']));
-    $liste = implode("\n", array_map(fn($sl) => '- ' . JOURS[(int) $sl['jour']] . ' à ' . hfr((int) $sl['debut'] + $off) . slot_note($sl) . ($off ? ' chez vous (' . hfr((int) $sl['debut']) . " heure d'Alger)" : ''), json_decode($sch['slots'] ?? '[]', true) ?: []));
+    $off = offset_vs_ref(tz_from_tel((string) $e['phone']));
+    $liste = implode("\n", array_map(fn($sl) => '- ' . JOURS[(int) $sl['jour']] . ' à ' . hfr((int) $sl['debut'] + $off) . slot_note($sl) . ($off ? ' chez vous (' . hfr((int) $sl['debut']) . " " . heure_ref() . ")" : ''), json_decode($sch['slots'] ?? '[]', true) ?: []));
     $first = row('SELECT date FROM sessions WHERE enrollment_id = ? AND status = ? AND date >= ? ORDER BY date, start_min LIMIT 1', [$eid, ST_PREVUE, today()]);
     $title = teacher_title((int) $e['teacher_id']);
     $link = zoom_link_for($eid);
@@ -3688,7 +3689,7 @@ function teacher_profile_save(int $tid, array $in): void
     $data = ['email' => $email ?: null, 'languages' => mb_substr(trim((string) ($in['languages'] ?? '')), 0, 120) ?: null, 'bio' => mb_substr(trim((string) ($in['bio'] ?? '')), 0, 1500) ?: null];
     if ($phone !== '') {
         if (!preg_match('/\d{6,}/', preg_replace('/\D/', '', $phone))) throw new RuntimeException('Numéro WhatsApp incomplet.');
-        $data['phone'] = norm_tel($phone, $al, (string) setting('indicatif_enseignants', '+213'));
+        $data['phone'] = norm_tel($phone, $al, ind_enseignants());
     }
     update('teachers', $tid, $data);
     audit('profil_enseignante', "ENS #$tid : contact et présentation");
@@ -3763,8 +3764,8 @@ function application_submit(array $in, ?array $file = null): string
     }
     if (!$dispo) throw new RuntimeException('Indiquez au moins une plage de disponibilité.');
     $extra = [];
-    if (val('SELECT id FROM teacher_applications WHERE phone = ? AND status = ?', [norm_tel($phone, $al, '+213'), APP_PENDING])) throw new RuntimeException('Une candidature avec ce numéro est déjà en cours d\'examen. Nous revenons vers vous très bientôt.');
-    [, $code] = insert_coded('teacher_applications', 'CAN', ['name' => mb_substr($name, 0, 120), 'phone' => norm_tel($phone, $al, '+213'), 'email' => $email ?: null, 'country' => mb_substr(trim((string) ($in['country'] ?? '')), 0, 60) ?: null,
+    if (val('SELECT id FROM teacher_applications WHERE phone = ? AND status = ?', [norm_tel($phone, $al, ind_enseignants()), APP_PENDING])) throw new RuntimeException('Une candidature avec ce numéro est déjà en cours d\'examen. Nous revenons vers vous très bientôt.');
+    [, $code] = insert_coded('teacher_applications', 'CAN', ['name' => mb_substr($name, 0, 120), 'phone' => norm_tel($phone, $al, ind_enseignants()), 'email' => $email ?: null, 'country' => mb_substr(trim((string) ($in['country'] ?? '')), 0, 60) ?: null,
         'gender' => in_array($in['gender'] ?? '', GENRES, true) ? $in['gender'] : null, 'courses' => json_encode($courses),
         'levels' => implode(', ', array_intersect(niveaux(), (array) ($in['levels'] ?? []))), 'audiences' => implode(', ', array_intersect(publics(), (array) ($in['audiences'] ?? []))), 'types' => implode(', ', array_intersect(TYPES, (array) ($in['types'] ?? []))),
         'dispo' => json_encode($dispo), 'languages' => mb_substr(trim((string) ($in['languages'] ?? '')), 0, 120) ?: null, 'bio' => mb_substr(trim((string) ($in['bio'] ?? '')), 0, 2000) ?: null,
@@ -3804,7 +3805,7 @@ function application_refuse(int $id, string $reason): void
 const OF_PROPOSEE = 'Proposée';
 const OF_ACCEPTEE = 'Acceptée';
 const OF_REFUSEE = 'Refusée';
-/** Plages souhaitées par l'élève, en heure d'Alger : [[jour, début, fin]…] (jours souhaités × plages ; à défaut l'heure souhaitée + la durée). */
+/** Plages souhaitées par l'élève, en heure de l'institut : [[jour, début, fin]…] (jours souhaités × plages ; à défaut l'heure souhaitée + la durée). */
 function request_windows(array $r): array
 {
     $min = max(15, (int) ($r['minutes'] ?: 60));
@@ -4110,7 +4111,7 @@ function enrollment_as_request(int $eid): array
         'id' => 0, 'kind' => 'nouvelle', 'status' => DEM_NOUVELLE, 'student_id' => (int) $e['student_id'], 'name' => $e['sn'], 'phone' => (string) $e['phone'],
         'course_id' => (int) $e['course_id'], 'course_label' => (string) (courses()[(int) $e['course_id']]['name'] ?? ''), 'topics' => (string) ($last['topics'] ?? ''),
         'type' => $e['type'], 'level' => $e['level'], 'audience' => $e['audience'], 'age' => $e['age'], 'gender' => $e['gender'],
-        'minutes' => (int) ($sch['minutes'] ?? 60), 'sessions_week' => max(1, count($slots)), 'offset_min' => (int) ($last['offset_min'] ?? offset_vs_alger(tz_from_tel((string) $e['phone']))),
+        'minutes' => (int) ($sch['minutes'] ?? 60), 'sessions_week' => max(1, count($slots)), 'offset_min' => (int) ($last['offset_min'] ?? offset_vs_ref(tz_from_tel((string) $e['phone']))),
         'days' => '', 'wish_ranges' => '', 'wish_min' => null, 'options' => '[]', 'choice' => 0,
     ];
 }
@@ -4133,7 +4134,7 @@ function create_family_change(int $eid, int $fid, string $kind, array $d): strin
         if (!$days) throw new RuntimeException('Cochez au moins un jour.');
         if ($a === null || $b === null || $b - $a < 30) throw new RuntimeException('Indiquez une plage horaire d\'au moins 30 minutes.');
         $row['days'] = implode(',', $days);
-        $row['wish_ranges'] = ($a - $off) . '-' . ($b - $off);   // enregistrée à l'heure d'Alger
+        $row['wish_ranges'] = ($a - $off) . '-' . ($b - $off);   // enregistrée à l'heure de l'institut
     } else {
         $cat = (string) ($d['reason_cat'] ?? '');
         if (!in_array($cat, CH_MOTIFS, true)) throw new RuntimeException('Choisissez un motif.');

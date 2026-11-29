@@ -89,6 +89,6 @@
 
   document.documentElement.classList.add('js');
   try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; document.querySelectorAll('[data-tz]').forEach(i => { i.value = tz; }); } catch (e) {}
-  window.elanisDispo = { refresh, check, clearErr, chipText, isPicked, dayOn, txt };
+  window.yasmoDispo = { refresh, check, clearErr, chipText, isPicked, dayOn, txt };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => refresh()); else refresh();
 })();

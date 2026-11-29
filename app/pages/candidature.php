@@ -29,23 +29,22 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Enseigner avec nous · <?= e(institut()) ?></title>
-<link rel="icon" href="assets/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/app.css?v=37">
+<?= brand_head() ?>
 <script src="assets/candidature.js?v=2" defer></script>
 </head>
 <body class="wiz-page<?= $embed ? ' is-embed' : '' ?>">
 <main class="wiz-wrap">
-  <?php if (!$embed): ?><header class="wiz-brand"><img class="logo-light" src="assets/logo.png" alt="<?= e(institut()) ?>"><img class="logo-dark" src="assets/logo-mark-light.png" alt="<?= e(institut()) ?>"></header><?php endif ?>
+  <?php if (!$embed): ?><header class="wiz-brand"><?= brand_logo_img('logo') ?: '<h1 class="brand-name">' . e(institut()) . '</h1>' ?></header><?php endif ?>
   <?php if ($done !== null): ?>
   <section class="wiz-card wiz-done" aria-live="polite">
     <h1>Candidature bien reçue<?= $done !== '' ? ', ' . e(explode(' ', $done)[0]) : '' ?></h1>
-    <p class="wiz-lead">Merci de votre intérêt pour <?= e(institut()) ?>. Nous étudions votre profil et revenons vers vous sur WhatsApp, in shaa Allah. Si votre candidature est retenue, vous recevrez votre code d'accès à l'espace enseignante.</p>
+    <p class="wiz-lead">Merci de votre intérêt pour <?= e(institut()) ?>. Nous étudions votre profil et revenons vers vous sur WhatsApp<?= pack_phrase('insha') ?>. Si votre candidature est retenue, vous recevrez votre code d'accès à l'espace enseignante.</p>
   </section>
   <?php else: ?>
   <section class="wiz-card">
     <div class="wiz-head"><h1>Enseigner avec nous</h1>
-      <p class="wiz-lead">Cours en ligne sur Zoom ou Google Meet : arabe, Coran, sciences islamiques… Présentez-vous en quelques minutes. Votre candidature est étudiée par l'institut avant toute création de compte.</p></div>
+      <p class="wiz-lead">Cours en ligne sur Zoom ou Google Meet. Présentez-vous en quelques minutes. Votre candidature est étudiée par l'institut avant toute création de compte.</p></div>
     <?php if ($error): ?><div class="flash bad" role="alert"><?= e($error) ?></div><?php endif ?>
     <ol class="wiz-steps" aria-label="Étapes">
       <li data-step-dot="1"><span>1</span><b>Vous</b></li>
@@ -58,8 +57,8 @@ header('Content-Type: text/html; charset=utf-8');
       <?= csrf_field() ?><div hidden><label>Ne pas remplir<input name="website" tabindex="-1" autocomplete="off"></label></div>
       <fieldset class="wiz-step"><legend>Vous</legend>
         <div class="wiz-row even"><label class="f">Prénom et nom<input name="name" required maxlength="120" autocomplete="name" value="<?= e($v('name')) ?>"></label>
-          <label class="f">Pays de résidence<input name="country" maxlength="60" value="<?= e($v('country', 'Algérie')) ?>"></label></div>
-        <div class="wiz-row even"><label class="f">Numéro WhatsApp, avec l'indicatif<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+213 664 12 34 56" value="<?= e($v('phone')) ?>"></label>
+          <label class="f">Pays de résidence<input name="country" maxlength="60" value="<?= e($v('country')) ?>"></label></div>
+        <div class="wiz-row even"><label class="f">Numéro WhatsApp, avec l'indicatif<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" placeholder="+33 6 12 34 56 78" value="<?= e($v('phone')) ?>"></label>
           <label class="f">E-mail <small class="muted">(facultatif)</small><input type="email" name="email" autocomplete="email" value="<?= e($v('email')) ?>"></label></div>
         <div class="wiz-row even"><label class="f">Vous êtes<select name="gender"><?= options_html(['Féminin' => 'Une enseignante', 'Masculin' => 'Un enseignant'], $v('gender', 'Féminin')) ?></select></label>
           <label class="f">Langues parlées<input name="languages" maxlength="120" placeholder="Arabe, français…" value="<?= e($v('languages')) ?>"></label></div>

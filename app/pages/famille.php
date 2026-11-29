@@ -215,10 +215,10 @@ switch ($sub) {
           <div class="panel" style="margin:0" data-line data-price="<?= $price ?>" data-due="<?= $dueT ?>">
             <label class="row" style="gap:8px;align-items:center"><input type="checkbox" name="pick[<?= $e['id'] ?>]" value="1" data-pick><b><?= e($e['sn']) ?></b> · <?= e(enr_title($e)) ?></label>
             <div class="form" style="margin-top:8px"><label class="f">Nombre d'heures<input name="hours[<?= $e['id'] ?>]" type="number" inputmode="decimal" min="<?= round($stepM / 60, 2) ?>" step="<?= round($stepM / 60, 2) ?>" value="<?= round($def, 2) ?>" data-hours></label>
-              <p class="small muted" style="margin:0;align-self:end"><?= money($price) ?> de l'heure<?= $dueT > 0.004 ? ' · reste dû sur les forfaits précédents : ' . money($dueT) . ' (ajouté)' : '' ?><br>Montant : <b data-line-total>0,00 €</b></p></div>
+              <p class="small muted" style="margin:0;align-self:end"><?= money($price) ?> de l'heure<?= $dueT > 0.004 ? ' · reste dû sur les forfaits précédents : ' . money($dueT) . ' (ajouté)' : '' ?><br>Montant : <b data-line-total><?= e(money(0)) ?></b></p></div>
           </div>
           <?php endforeach ?>
-          <p style="margin:0">Total à payer : <b data-grand>0,00 €</b></p>
+          <p style="margin:0">Total à payer : <b data-grand><?= e(money(0)) ?></b></p>
           <div class="form"><label class="f">Payé par<select name="method"><?= options_html(modes_paiement()) ?></select></label></div>
           <?= pay_coords_html('Plusieurs inscriptions · ' . ($fam['parent_name'] ?? '')) ?>
           <label class="f">Justificatif de paiement (photo ou PDF, 8 Mo max.) — obligatoire<input type="file" name="proof" accept="image/*,application/pdf" required data-preview="prev"></label>
@@ -252,7 +252,7 @@ switch ($sub) {
         $showReports = setting('rapports_famille', '0') === '1';
         // justifications déjà envoyées : on montre leur état au lieu d'un deuxième bouton
         $pendingJ = rows("SELECT * FROM absence_requests WHERE family_id = ? AND who = 'famille'", [$fid]);
-        echo head_block('Séances', "Heure d'Alger. Pour un report, prévenez l'enseignant au moins 24 h à l'avance." . ($showReports ? ' Sous chaque séance faite : le rapport de l\'enseignante (contenu, avancement, devoirs).' : ''));
+        echo head_block('Séances', ucfirst(heure_ref()) . ". Pour un report, prévenez l'enseignant au moins 24 h à l'avance." . ($showReports ? ' Sous chaque séance faite : le rapport de l\'enseignante (contenu, avancement, devoirs).' : ''));
         echo '<div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Heure</th><th>Élève</th><th>Cours</th><th>Statut</th><th></th></tr></thead><tbody>';
         $zl = [];
         foreach ($se as $s) {

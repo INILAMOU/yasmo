@@ -78,7 +78,7 @@ function admin_view_dash(): string
     <?php if (!$me2fa): ?><div class="flash info">Protégez votre compte : activez la double vérification dans <a href="<?= url('admin/parametres', ['t' => 'comptes']) ?>">Paramètres → Comptes</a>.</div><?php endif ?>
     <?php if (config_step() <= 6): ?><div class="panel cfg-banner"><div><b>Terminez la configuration de l'institut</b> · étape <?= config_step() ?> sur 6 : <?= e(WIZ_STEPS[config_step()]) ?><br><span class="muted small">Identité, région, catalogue et tarifs, règles, paiements et messages, rémunération.</span></div><a class="btn primary" href="<?= url('admin/configuration') ?>">Continuer</a></div><?php endif ?>
     <section class="day-head">
-      <div><h1><?= e(fdl($t)) ?></h1><p class="hijri" data-hijri="<?= e($t) ?>"></p></div>
+      <div><h1><?= e(fdl($t)) ?></h1></div>
       <div class="day-sum"><div><b class="num"><?= count($today) ?></b><span>séance<?= count($today) > 1 ? 's' : '' ?> aujourd'hui</span></div><div><b class="num"><?= $done ?></b><span>déjà faite<?= $done > 1 ? 's' : '' ?></span></div><div><b class="num"><?= count($trialsToday) ?></b><span>essai<?= count($trialsToday) > 1 ? 's' : '' ?><?= $trialsToday ? ' dès ' . hm((int) $trialsToday[0]['start_min']) : '' ?></span></div></div>
     </section>
     <?= notif_card('admin') ?>
@@ -105,7 +105,7 @@ function todo_verb(string $t): string
     foreach (['absente' => 'Voir', 'signalée' => 'Voir', 'non pointée' => 'Pointer', 'non payés' => 'Relancer', 'solde dû' => 'Encaisser', 'justificatif' => 'Vérifier', 'bientôt épuisé' => 'Renouveler', 'à traiter' => 'Traiter', 'proposition' => 'Suivre', 'recontacter' => 'Contacter', "liste d'attente" => 'Voir'] as $k => $v) if (str_contains($t, $k)) return $v;
     return 'Ouvrir';
 }
-/** Le ruban de la journée : une ligne par enseignante (heure d'Alger), séances et essais du jour, disponibilités libres en fond, trait de l'heure actuelle. Sur téléphone : agenda vertical. */
+/** Le ruban de la journée : une ligne par enseignante (heure de l'institut), séances et essais du jour, disponibilités libres en fond, trait de l'heure actuelle. Sur téléphone : agenda vertical. */
 function day_ribbon(string $d, array $sessions, array $trials): string
 {
     $wdN = wd($d);
@@ -161,7 +161,7 @@ function day_ribbon(string $d, array $sessions, array $trials): string
     }
     if ($agenda && !$nowDone) $ag .= '<div class="nowline"><span>maintenant · ' . hm($nowMin) . '</span></div>';
     if (!$agenda) $ag = '<p class="empty">Aucune séance aujourd\'hui.</p>';
-    return '<h2 class="sec">La journée <small>heure d\'Alger · une ligne par enseignante</small></h2>'
+    return '<h2 class="sec">La journée <small>' . heure_ref() . ' · une ligne par enseignante</small></h2>'
         . '<div class="ribbon"><div class="rb" style="--cols:' . intdiv($span, 60) . '"><div></div><div class="hours">' . $hours . '</div>' . $lanes . $now . '</div>'
         . '<div class="legend"><span><i class="lg fait"></i>faite</span><span><i class="lg prevue"></i>prévue</span><span><i class="lg abs"></i>absence</span><span><i class="lg essai"></i>essai</span><span><i class="lg av"></i>disponibilité</span></div></div>'
         . '<div class="agenda">' . $ag . '</div>';
@@ -182,12 +182,12 @@ function family_change_block(array $r): string
       <div class="facts" style="margin-top:8px">
         <div><span>Actuellement</span><b><?= e(slots_text($cur) ?: '—') ?> avec <?= e($r['tn']) ?></b></div>
         <?php if ($isT): ?><div><span>Motif (confidentiel)</span><b><?= e((string) $r['reason_cat']) ?></b></div><div><span>Horaires</span><b><?= $r['keep_slots'] ? 'garder les mêmes si possible' : 'peuvent changer' ?></b></div>
-        <?php else: ?><div><span>Nouvelles disponibilités (Alger)</span><b><?= e(windows_label(request_windows(['days' => $r['days'], 'wish_ranges' => $r['wish_ranges'], 'wish_min' => null, 'minutes' => $r['minutes']]))) ?></b></div><?php endif ?>
+        <?php else: ?><div><span>Nouvelles disponibilités (<?= e(tz_city()) ?>)</span><b><?= e(windows_label(request_windows(['days' => $r['days'], 'wish_ranges' => $r['wish_ranges'], 'wish_min' => null, 'minutes' => $r['minutes']]))) ?></b></div><?php endif ?>
         <div><span>À partir du</span><b><?= fdl((string) $r['from_date']) ?></b></div>
         <?php if (trim((string) $r['reason']) !== ''): ?><div><span>Précisions</span><b><?= e((string) $r['reason']) ?></b></div><?php endif ?>
       </div>
       <?php if (count($mem) > 1): ?><h4 style="margin:10px 0 4px">Accord des autres familles du groupe</h4>
-        <?php foreach ($mem as $m): if ((int) $m['family_id'] === (int) $r['family_id']) continue; ?><div style="margin-bottom:6px"><b class="small"><?= e($m['sn']) ?></b><?= copy_box('msgFg' . $r['id'] . '_' . $m['id'], tpl('changement_groupe', ['prenom' => first_name(['name' => $m['sn']]), 'formation' => $r['cn'], 'objet' => $isT ? "un changement d'enseignante" : 'un changement de jours et heures', 'date' => fdl((string) $r['from_date']), 'detail' => $isT ? '' : 'Disponibilités proposées : ' . windows_label(request_windows(['days' => $r['days'], 'wish_ranges' => $r['wish_ranges'], 'wish_min' => null, 'minutes' => $r['minutes']])) . " (heure d'Alger)."]), (string) $m['phone']) ?></div><?php endforeach ?>
+        <?php foreach ($mem as $m): if ((int) $m['family_id'] === (int) $r['family_id']) continue; ?><div style="margin-bottom:6px"><b class="small"><?= e($m['sn']) ?></b><?= copy_box('msgFg' . $r['id'] . '_' . $m['id'], tpl('changement_groupe', ['prenom' => first_name(['name' => $m['sn']]), 'formation' => $r['cn'], 'objet' => $isT ? "un changement d'enseignante" : 'un changement de jours et heures', 'date' => fdl((string) $r['from_date']), 'detail' => $isT ? '' : 'Disponibilités proposées : ' . windows_label(request_windows(['days' => $r['days'], 'wish_ranges' => $r['wish_ranges'], 'wish_min' => null, 'minutes' => $r['minutes']])) . " (" . heure_ref() . ")."]), (string) $m['phone']) ?></div><?php endforeach ?>
       <?php endif ?>
       <form method="post" class="form" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="act" value="famchg_decide"><input type="hidden" name="id" value="<?= (int) $r['id'] ?>"><input type="hidden" name="ok" value="1">
         <fieldset class="wide" style="border:0;padding:0;margin:0"><legend class="small"><b>Options possibles</b></legend>
@@ -378,8 +378,14 @@ function admin_view_nouveau(): string
 }
 
 /** Recherche de disponibilités sans rien enregistrer. */
-const FUSEAUX = ['Europe/Paris' => 'France / Belgique', 'Africa/Algiers' => 'Algérie (heure d\'Alger)', 'Europe/London' => 'Royaume-Uni', 'Africa/Casablanca' => 'Maroc', 'Africa/Tunis' => 'Tunisie',
-    'Asia/Dubai' => 'Émirats', 'Asia/Riyadh' => 'Arabie saoudite', 'America/Toronto' => 'Canada (Est)'];
+/** Fuseaux proposés pour l'élève : « Pays · Ville », triés. */
+function fuseaux(): array
+{
+    $o = [];
+    foreach (TZ_VILLES as $z => [$city]) $o[$z] = trim((string) pays_from_tz($z) . ' · ' . $city, ' ·');
+    asort($o);
+    return $o;
+}
 function admin_view_recherche(): string
 {
     $search = $_SESSION['recherche'] ?? null;
@@ -394,7 +400,7 @@ function admin_view_recherche(): string
           <h3><?= e($res['label']) ?> <span class="muted small">· <?= e($res['type']) ?> · <?= (int) $res['sessions'] ?> × <?= (int) $res['minutes'] ?> min</span></h3>
           <?php if ($res['alert']): ?><p class="pill <?= $res['options'] ? 'p-warn' : 'p-bad' ?> wrap"><?= e($res['alert']) ?></p><?php endif ?>
           <?php if ($res['options']): ?>
-            <p class="muted small" style="margin:0">Horaires affichés : heure d'Alger<?= $off ? ', puis heure de l\'élève (' . e(FUSEAUX[$tz] ?? $tz) . ')' : '' ?>.</p>
+            <p class="muted small" style="margin:0">Horaires affichés : <?= e(heure_ref()) ?><?= $off ? ', puis heure de l\'élève (' . e(fuseaux()[$tz] ?? $tz) . ')' : '' ?>.</p>
             <?= options_list($res['options'], $off, (int) $res['minutes'], 0) ?>
             <div class="row"><button class="btn primary" name="go" value="inscrire">Inscrire directement avec le créneau coché</button><button class="btn" name="go" value="demande">Créer une demande avec ces critères</button></div>
           <?php else: ?>
@@ -409,13 +415,13 @@ function admin_view_recherche(): string
         <label class="f">Âge<input type="number" name="age" min="3" max="99" value="<?= e((string) ($old['age'] ?? '')) ?>"></label>
         <label class="f">Genre<select name="gender"><?= options_html(GENRES, $old['gender'] ?? null, true) ?></select></label>
         <label class="f">Public<select name="audience"><option value="">D'après l'âge</option><?= options_html(publics(), $old['audience'] ?? null) ?></select></label>
-        <label class="f">Pays de l'élève (fuseau horaire)<select name="tz"><?php foreach (FUSEAUX as $k => $l): ?><option value="<?= e($k) ?>" <?= $tz === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
+        <label class="f">Pays de l'élève (fuseau horaire)<select name="tz"><?php foreach (fuseaux() as $k => $l): ?><option value="<?= e($k) ?>" <?= $tz === $k ? 'selected' : '' ?>><?= e($l) ?></option><?php endforeach ?></select></label>
       </div></div>
       <div class="panel"><h3>Formations</h3><?= formations_fields($old) ?></div>
       <div class="panel"><h3>Disponibilités</h3>
         <div class="row" style="margin:0 0 10px"><span class="small">Heures données en</span>
-          <label class="c"><input type="radio" name="wish_tz" value="local" <?= ($old['wish_tz'] ?? 'local') !== 'alger' ? 'checked' : '' ?>> heure de l'élève</label>
-          <label class="c"><input type="radio" name="wish_tz" value="alger" <?= ($old['wish_tz'] ?? '') === 'alger' ? 'checked' : '' ?>> heure d'Alger</label></div>
+          <label class="c"><input type="radio" name="wish_tz" value="local" <?= ($old['wish_tz'] ?? 'local') !== 'ref' ? 'checked' : '' ?>> heure de l'élève</label>
+          <label class="c"><input type="radio" name="wish_tz" value="ref" <?= ($old['wish_tz'] ?? '') === 'ref' ? 'checked' : '' ?>> <?= e(heure_ref()) ?></label></div>
         <?= dispos_fields($old) ?></div>
       <div class="row"><button class="btn primary">Rechercher</button><?php if ($search): ?><button class="btn ghost" name="act" value="search_clear" formnovalidate>Effacer</button><?php endif ?></div>
     </form>
@@ -463,7 +469,7 @@ function admin_view_inscrire(): string
             <select name="teacher_id" data-teacher-select size="6" aria-label="Enseignante"><?php foreach ($teachers as $t): ?><option value="<?= $t['id'] ?>" data-courses="<?= e(implode(',', $t['course_ids'])) ?>" <?= (int) ($old['teacher_id'] ?? 0) === (int) $t['id'] ? 'selected' : '' ?>><?= e($t['name'] . ' (' . $t['students'] . ' élèves)') ?></option><?php endforeach ?></select>
             <label class="c small" style="margin-top:4px"><input type="checkbox" data-teacher-only checked> Seulement celles qui proposent la formation choisie</label>
             <span class="muted small" data-teacher-count></span></div>
-          <div class="f wide"><span>Créneaux (heure d'Alger) : un par séance de la semaine</span>
+          <div class="f wide"><span>Créneaux (<?= e(heure_ref()) ?>) : un par séance de la semaine</span>
             <?php $preset = []; foreach ($days as $k => $d) if ($d !== '' && ($m = to_min((string) ($times[$k] ?? ''))) !== null) $preset[] = ['jour' => (int) $d, 'debut' => $m] + (in_array((int) ($durs[$k] ?? 0), SLOT_DURATIONS, true) ? ['duree' => (int) $durs[$k]] : []); ?><?= slot_rows_html($preset) ?>
             <p class="muted small" style="margin:6px 0 0">La durée des séances est celle choisie dans la formation. Pour un groupe existant, ses créneaux et son enseignante sont repris.</p></div>
         </div></div>
@@ -471,7 +477,7 @@ function admin_view_inscrire(): string
         <label class="f">Nombre d'heures<input name="hours" inputmode="decimal" pattern="\s*\d+([.,]\d+)?\s*([hH:]\s*\d{0,2}\s*(min)?)?\s*" title="Par exemple 8, 29h36 ou 29,5" autocomplete="off" required value="<?= $v('hours', '4') ?>"><small class="muted">ex. 8 ou 29h36</small></label>
         <label class="f">Date de la première semaine<input type="date" name="start" value="<?= $v('start', add_days(today(), 1)) ?>"></label>
         <label class="f">Remise (%)<input type="number" name="discount" min="0" max="100" step="1" value="<?= $v('discount', '0') ?>"></label>
-        <label class="f">Montant reçu (€)<input type="number" name="amount" min="0" step="0.01" value="<?= $v('amount', '0') ?>" data-amount-input<?= isset($old['amount']) ? ' data-touched="1"' : '' ?>></label>
+        <label class="f">Montant reçu (<?= e(devise_eleves()) ?>)<input type="number" name="amount" min="0" step="0.01" value="<?= $v('amount', '0') ?>" data-amount-input<?= isset($old['amount']) ? ' data-touched="1"' : '' ?>></label>
         <label class="f">Payé par<select name="method"><?= options_html(modes_paiement(), $old['method'] ?? null) ?></select></label>
         <div class="wide" data-fee-box><input type="hidden" name="fee_field" value="1"><label class="c"><input type="checkbox" name="fee" value="1" <?= ($old ? !empty($old['fee']) : true) ? 'checked' : '' ?>> Demander les frais d'inscription (<?= money(frais()) ?>) — décochez si l'élève était déjà inscrit(e) à l'institut avant l'application</label></div>
         <p class="wide small" style="margin:0" data-fee-paid hidden><span class="pill p-ok">Frais d'inscription déjà payés</span></p>
@@ -494,7 +500,7 @@ function admin_view_saisie(): string
     unset($_SESSION['old_post']);
     $v = fn(string $k, $d = '') => e(is_string($old[$k] ?? null) ? $old[$k] : $d);
     ob_start(); ?>
-    <?= $edit ? head_block('Modifier la demande ' . $edit['code'], "Une seule formation par demande. Les disponibilités sont affichées en heure d'Alger. À l'enregistrement, les créneaux sont recalculés et le créneau déjà choisi est oublié.", '<a class="btn" href="' . url('admin/demandes', ['id' => $edit['id']]) . '">Retour à la demande</a>')
+    <?= $edit ? head_block('Modifier la demande ' . $edit['code'], "Une seule formation par demande. Les disponibilités sont affichées en " . heure_ref() . ". À l'enregistrement, les créneaux sont recalculés et le créneau déjà choisi est oublié.", '<a class="btn" href="' . url('admin/demandes', ['id' => $edit['id']]) . '">Retour à la demande</a>')
         : head_block('Saisir une demande', "Pour une demande reçue par WhatsApp ou par téléphone. Une demande est créée par formation cochée ; plusieurs parties d'une même formation forment une seule demande.", '<a class="btn" href="' . url('admin/demandes') . '">Retour aux demandes</a>') ?>
     <form method="post" class="dispo-form" data-dispo-form data-days-optional><?= csrf_field() ?><input type="hidden" name="act" value="<?= $edit ? 'dem_update' : 'dem_new' ?>"><?php if ($edit): ?><input type="hidden" name="id" value="<?= $edit['id'] ?>"><?php endif ?>
       <?php $whoS = $old['who'] ?? ((int) get('eleve', 0) ? 'existing' : 'new'); $preS = (int) ($old['student_id'] ?? get('eleve', 0)); ?>
@@ -517,8 +523,8 @@ function admin_view_saisie(): string
       <div class="panel"><h3>Formations</h3><?= formations_fields($old) ?></div>
       <div class="panel"><h3>Disponibilités <span class="muted small">(facultatif)</span></h3>
         <div class="row" style="margin:0 0 10px"><span class="small">Heures données en</span>
-          <label class="c"><input type="radio" name="wish_tz" value="local" <?= ($old['wish_tz'] ?? 'local') !== 'alger' ? 'checked' : '' ?>> heure de l'élève</label>
-          <label class="c"><input type="radio" name="wish_tz" value="alger" <?= ($old['wish_tz'] ?? '') === 'alger' ? 'checked' : '' ?>> heure d'Alger</label></div>
+          <label class="c"><input type="radio" name="wish_tz" value="local" <?= ($old['wish_tz'] ?? 'local') !== 'ref' ? 'checked' : '' ?>> heure de l'élève</label>
+          <label class="c"><input type="radio" name="wish_tz" value="ref" <?= ($old['wish_tz'] ?? '') === 'ref' ? 'checked' : '' ?>> <?= e(heure_ref()) ?></label></div>
         <?= dispos_fields($old) ?>
         <label class="f" style="margin-top:12px">Précisions<input name="wish_text" maxlength="250" value="<?= $v('wish_text') ?>"></label>
         <p class="muted small" style="margin:6px 0 0">Sans jour coché, les créneaux sont cherchés vers 18 h, tous les jours.</p></div>
@@ -561,7 +567,7 @@ function offer_panel(array $d): string
     foreach (rows('SELECT * FROM teacher_offers WHERE request_id = ? ORDER BY id', [(int) $d['id']]) as $o) $offers[(int) $o['teacher_id']] = $o;
     ob_start(); ?>
     <div class="sect" id="offres"><h3>Proposer ce cours à une enseignante</h3>
-      <p class="small" style="margin:0 0 8px">Aucune enseignante n'a de disponibilité sur les horaires de l'élève (<?= e(windows_label(request_windows($d))) ?>, heure d'Alger). Ces enseignantes sont compatibles et n'ont pas cours sur ces horaires : proposez-leur le cours. Si elle accepte dans son espace, le créneau est ajouté à ses disponibilités et les créneaux de la demande sont recalculés.</p>
+      <p class="small" style="margin:0 0 8px">Aucune enseignante n'a de disponibilité sur les horaires de l'élève (<?= e(windows_label(request_windows($d))) ?>, <?= e(heure_ref()) ?>). Ces enseignantes sont compatibles et n'ont pas cours sur ces horaires : proposez-leur le cours. Si elle accepte dans son espace, le créneau est ajouté à ses disponibilités et les créneaux de la demande sont recalculés.</p>
       <?php if (!$cands): ?><p class="muted small" style="margin:0">Aucune enseignante compatible et libre sur ces horaires.</p><?php endif ?>
       <?php foreach (array_slice($cands, 0, 6) as $c): $o = $offers[$c['id']] ?? null; ?>
         <div class="trial member" style="margin-bottom:8px"><div class="row" style="justify-content:space-between"><b><?= e($c['name']) ?></b>
@@ -582,7 +588,7 @@ function request_detail(array $d): string
     $sib = $isRenew ? [] : siblings($d['phone'], $d['name']);
     $known = $isRenew ? null : request_student($d);
     $off = (int) $d['offset_min'];
-    $wish = $d['wish_min'] !== null ? hm((int) $d['wish_min']) . " (Alger)" . ($off ? ' · ' . hm((int) $d['wish_min'] + $off) . ' chez l\'élève' : '') : 'non précisée';
+    $wish = $d['wish_min'] !== null ? hm((int) $d['wish_min']) . " (" . tz_city() . ")" . ($off ? ' · ' . hm((int) $d['wish_min'] + $off) . ' chez l\'élève' : '') : 'non précisée';
     $days = $d['days'] !== '' && $d['days'] !== null ? implode(', ', array_map(fn($j) => J3[(int) $j], explode(',', $d['days']))) : 'tous';
     if ($isRenew) $steps = ['Justificatif reçu', 'Vérification du paiement', 'Forfait renouvelé'];
     else $steps = ['Choisir le créneau', 'Proposer par WhatsApp', 'Paiement et validation'];
@@ -604,7 +610,7 @@ function request_detail(array $d): string
       <div><span>Formation</span><b><?= e($d['course_label']) ?></b></div>
       <?php if (!$isRenew): ?>
       <div><span>Type · rythme</span><b><?= e($d['type']) ?> · <?= (int) $d['sessions_week'] ?> × <?= (int) $d['minutes'] ?> min</b></div>
-      <?php if (!empty($d['wish_ranges'])): ?><div><span>Disponibilités (Alger)</span><b><?= e(ranges_label($d['wish_ranges'])) ?></b></div>
+      <?php if (!empty($d['wish_ranges'])): ?><div><span>Disponibilités (<?= e(tz_city()) ?>)</span><b><?= e(ranges_label($d['wish_ranges'])) ?></b></div>
       <?php else: ?><div><span>Heure souhaitée</span><b><?= e($wish) ?></b></div><?php endif ?>
       <?php endif ?>
     </div>
@@ -744,7 +750,7 @@ function request_detail(array $d): string
         <p class="muted" style="margin:0">Forfait : <?= money(request_amount($d)) ?><?= $frais ? " + frais d'inscription " . money($frais) : '' ?> = <b class="num" style="color:var(--ink)" data-total><?= money($tot) ?></b></p>
         <?php if ($frais): ?><input type="hidden" name="fee_field" value="1"><label class="c" style="margin:6px 0"><input type="checkbox" name="fee" value="1" checked> Demander les frais d'inscription (<?= money($frais) ?>) — décochez si l'élève était déjà inscrit(e) à l'institut avant l'application</label><?php endif ?>
         <div class="form">
-          <label class="f">Montant reçu (€)<input name="amount" type="number" step="0.01" min="0" required value="<?= e($d['amount'] ?? $tot) ?>" data-amount-input></label>
+          <label class="f">Montant reçu (<?= e(devise_eleves()) ?>)<input name="amount" type="number" step="0.01" min="0" required value="<?= e($d['amount'] ?? $tot) ?>" data-amount-input></label>
           <label class="f">Mode<select name="method"><?= options_html(modes_paiement(), $d['method']) ?></select></label>
           <?php if (!$isRenew): ?><label class="f">Première séance à partir du<input name="start" type="date" value="<?= add_days(today(), 1) ?>"></label>
           <label class="f">Justificatif (facultatif)<input type="file" name="proof" accept="image/*,application/pdf"></label><?php endif ?>
@@ -767,7 +773,7 @@ function trial_report_dialog(array $t): string
     ob_start(); ?>
         <dialog id="dlgRep<?= (int) $t['id'] ?>"><form method="post" action="<?= url('admin/essais') ?>" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="trial_report"><input type="hidden" name="id" value="<?= (int) $t['id'] ?>">
           <h3 class="wide">Reporter l'essai de <?= e($t['name']) ?></h3><p class="wide muted small" style="margin:0">Même enseignante, même essai. Possible même si l'heure est passée (enseignante malade…). La famille est notifiée ; vous envoyez ensuite le message WhatsApp de report.</p>
-          <label class="f">Nouvelle date<input type="date" name="date" required min="<?= today() ?>" value="<?= e($t['date']) ?>"></label><label class="f">Heure (Alger)<input type="time" name="time" required step="900" value="<?= hm((int) $t['start_min']) ?>"></label>
+          <label class="f">Nouvelle date<input type="date" name="date" required min="<?= today() ?>" value="<?= e($t['date']) ?>"></label><label class="f">Heure (<?= e(tz_city()) ?>)<input type="time" name="time" required step="900" value="<?= hm((int) $t['start_min']) ?>"></label>
           <label class="f wide">Motif<input name="reason" maxlength="250" required value="Enseignante malade"></label>
           <div class="wide row right"><button type="button" class="btn" data-close>Fermer</button><button class="btn primary">Reporter l'essai</button></div></form></dialog>
 <?php return ob_get_clean();
@@ -877,7 +883,7 @@ function trial_move_dialog(array $t): string
           <h3>Déplacer la séance d'essai de <?= e($t['name']) ?></h3>
           <div class="form"><label class="f">Enseignante<select name="teacher_id"><?php foreach (teachers_full(true) as $tt): ?><option value="<?= $tt['id'] ?>" <?= (int) $tt['id'] === (int) $t['teacher_id'] ? 'selected' : '' ?>><?= e($tt['name']) ?></option><?php endforeach ?></select></label>
             <label class="f">Date<input type="date" name="date" required min="<?= today() ?>" value="<?= e($t['date']) ?>"></label>
-            <label class="f">Heure (Alger)<input type="time" name="time" required step="900" value="<?= hm((int) $t['start_min']) ?>"></label></div>
+            <label class="f">Heure (<?= e(tz_city()) ?>)<input type="time" name="time" required step="900" value="<?= hm((int) $t['start_min']) ?>"></label></div>
           <div class="row right"><button type="button" class="btn" data-close>Fermer</button><button class="btn primary">Déplacer</button></div></form></dialog>
     <?php return ob_get_clean();
 }
@@ -895,13 +901,13 @@ function trial_form(?array $r = null, array $precheck = []): string
       <?php endif ?>
       <?php if ($sug): ?>
         <label class="f wide">Date proposée <span class="muted small">(d'après les créneaux proposés, enseignante libre)</span><select name="pick" data-trial-pick>
-          <?php foreach ($sug as $x): ?><option value="<?= $x['tid'] . '|' . $x['date'] . '|' . $x['debut'] ?>"><?= e(fdl($x['date']) . ' à ' . hm($x['debut']) . ' (Alger)' . ((int) $r['offset_min'] ? ' · ' . hm($x['debut'] + (int) $r['offset_min']) . " chez l'élève" : '') . ' — ' . $x['nom']) ?></option><?php endforeach ?>
+          <?php foreach ($sug as $x): ?><option value="<?= $x['tid'] . '|' . $x['date'] . '|' . $x['debut'] ?>"><?= e(fdl($x['date']) . ' à ' . hm($x['debut']) . ' (' . tz_city() . ')' . ((int) $r['offset_min'] ? ' · ' . hm($x['debut'] + (int) $r['offset_min']) . " chez l'élève" : '') . ' — ' . $x['nom']) ?></option><?php endforeach ?>
           <option value="autre">Autre date, heure ou enseignante…</option></select></label>
       <?php else: ?><input type="hidden" name="pick" value="autre"><?php endif ?>
       <div class="wide form" data-trial-manual <?= $sug ? 'hidden' : '' ?> style="margin:0">
         <label class="f">Enseignante<select name="teacher_id"><option value="">—</option><?php foreach ($teachers as $t): ?><option value="<?= $t['id'] ?>" <?= $r && in_array((int) $r['course_id'], $t['course_ids'], true) ? '' : 'data-other' ?>><?= e($t['name']) ?></option><?php endforeach ?></select></label>
         <label class="f">Date<input type="date" name="date" min="<?= today() ?>" value="<?= add_days(today(), 1) ?>"></label>
-        <label class="f">Heure (Alger)<input type="time" name="time" step="900" value="18:00"></label>
+        <label class="f">Heure (<?= e(tz_city()) ?>)<input type="time" name="time" step="900" value="18:00"></label>
       </div>
       <?php $pc = $r ? trial_partner_candidates($r) : [];
       if ($pc): $fam = family_phones((string) $r['phone']); usort($pc, fn($a, $b) => (int) !in_array($a['phone'], $fam, true) <=> (int) !in_array($b['phone'], $fam, true)); ?>
@@ -922,7 +928,7 @@ function admin_view_essais(): string
     $past = $hm === 'tous' ? rows('SELECT * FROM trials WHERE status <> ? ORDER BY date DESC, start_min DESC', [ST_PREVUE]) : rows('SELECT * FROM trials WHERE status <> ? AND date LIKE ? ORDER BY date DESC, start_min DESC', [ST_PREVUE, "$hm-%"]);
     $asked = rows('SELECT * FROM requests WHERE trial = 1 AND status IN (?, ?) AND NOT EXISTS (SELECT 1 FROM trials t WHERE t.request_id = requests.id) ORDER BY received_at', [DEM_NOUVELLE, DEM_ATTENTE]);
     ob_start(); ?>
-    <?= head_block("Séances d'essai", 'Une séance courte (' . trial_minutes() . " min) avant de s'engager. L'enseignante la pointe dans son espace ; elle est payée si elle est faite ou si l'élève ne s'est pas connecté. Heure d'Alger.") ?>
+    <?= head_block("Séances d'essai", 'Une séance courte (' . trial_minutes() . " min) avant de s'engager. L'enseignante la pointe dans son espace ; elle est payée si elle est faite ou si l'élève ne s'est pas connecté. " . ucfirst(heure_ref()) . ".") ?>
     <?php if ($asked): ?><div class="panel"><h3>Demandes qui attendent leur essai <span class="pill p-info"><?= count($asked) ?></span></h3><div class="tbl-wrap"><table><tbody>
       <?php foreach ($asked as $r): $ti = request_trial_info($r); ?><tr><td class="mono small"><?= e($r['code']) ?></td><td><b><?= e($r['name']) ?></b> <?= $ti['paid'] ? '<span class="pill p-warn" title="' . e((string) $ti['why']) . '">payant</span>' : '' ?><br><span class="muted small"><?= e($r['course_label']) ?></span></td><td><?= pill($r['status']) ?></td><td class="r"><a class="btn small primary" href="<?= url('admin/demandes', ['id' => $r['id']]) ?>#essai">Programmer l'essai</a></td></tr><?php endforeach ?>
     </tbody></table></div></div><?php endif ?>
@@ -959,7 +965,7 @@ function admin_view_planning(): string
     $teachers = rows('SELECT id, name FROM teachers ORDER BY name');
     $trials = rows('SELECT tr.*, t.name tn FROM trials tr JOIN teachers t ON t.id = tr.teacher_id WHERE tr.date BETWEEN ? AND ? AND tr.status <> ?' . ($ens ? ' AND tr.teacher_id = ?' : '') . ' ORDER BY tr.start_min', $ens ? [$w, $days[6], ST_ANNULEE, $ens] : [$w, $days[6], ST_ANNULEE]);
     ob_start(); ?>
-    <?= head_block('Planning', "Les séances sont générées depuis chaque programmation jusqu'à épuisement des heures du forfait. Heure d'Alger.") ?>
+    <?= head_block('Planning', "Les séances sont générées depuis chaque programmation jusqu'à épuisement des heures du forfait. " . ucfirst(heure_ref()) . ".") ?>
     <form class="row" method="get"><input type="hidden" name="p" value="admin/planning"><input type="hidden" name="w" value="<?= $w ?>">
       <select name="ens" data-autosubmit aria-label="Enseignant"><option value="0">Tous les enseignants</option><?php foreach ($teachers as $t): ?><option value="<?= $t['id'] ?>" <?= $ens == $t['id'] ? 'selected' : '' ?>><?= e($t['name']) ?></option><?php endforeach ?></select>
       <input type="hidden" name="v" value="<?= $view ?>">
@@ -1111,12 +1117,12 @@ function admin_view_seance(): string
         <p class="muted small" style="margin:0 0 8px">Pour une erreur de saisie : la séance est déplacée telle quelle, sans être marquée « Reportée »<?= count(group_session_ids($s)) > 1 ? ' (pour tout le groupe)' : '' ?>. Pour un vrai report à la demande de l'élève ou de l'enseignante, utilisez « Reporter ».</p>
         <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="sess_fix"><input type="hidden" name="id" value="<?= $s['id'] ?>">
           <label class="f">Date<input type="date" name="date" required value="<?= e($s['date']) ?>"></label>
-          <label class="f">Heure (Alger)<input type="time" name="time" required value="<?= hm((int) $s['start_min']) ?>"></label>
+          <label class="f">Heure (<?= e(tz_city()) ?>)<input type="time" name="time" required value="<?= hm((int) $s['start_min']) ?>"></label>
           <div class="wide"><button class="btn primary">Corriger</button></div></form></div><?php endif ?>
       <?php if ($s['status'] === ST_PREVUE): ?><div class="panel"><h3>Reporter à une date précise</h3>
         <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="sess_report"><input type="hidden" name="id" value="<?= $s['id'] ?>">
           <label class="f">Nouvelle date<input type="date" name="date" required value="<?= add_days($s['date'], 1) ?>"></label>
-          <label class="f">Heure (Alger)<input type="time" name="time" required value="<?= hm((int) $s['start_min']) ?>"></label>
+          <label class="f">Heure (<?= e(tz_city()) ?>)<input type="time" name="time" required value="<?= hm((int) $s['start_min']) ?>"></label>
           <label class="f wide">Motif<input name="reason" placeholder="Ex. : demande de l'élève"></label>
           <div class="wide"><button class="btn primary">Reporter</button></div></form></div><?php endif ?>
     </div>
@@ -1158,7 +1164,7 @@ function admin_view_eleves(): string
     $students = rows("SELECT s.*, f.phone, f.parent_name, f.id fid, f.access_hash FROM students s JOIN families f ON f.id = s.family_id $where ORDER BY f.phone, s.name", $params);
     $enr = [];
     foreach (rows('SELECT e.*, c.name cn, t.name tn FROM enrollments e JOIN courses c ON c.id = e.course_id JOIN teachers t ON t.id = e.teacher_id ORDER BY e.id') as $e) $enr[$e['student_id']][] = $e;
-    $cren = [];   // créneaux actuels (dernière programmation de chaque inscription), heure d'Alger
+    $cren = [];   // créneaux actuels (dernière programmation de chaque inscription), heure de l'institut
     foreach (rows('SELECT enrollment_id, slots, minutes FROM schedules ORDER BY id') as $sc) if ($sl = json_decode((string) $sc['slots'], true)) $cren[$sc['enrollment_id']] = slots_text($sl) . ' (' . (int) $sc['minutes'] . ' min)';
     $fam = [];
     foreach ($students as $s) $fam[$s['fid']][] = $s;
@@ -1252,7 +1258,7 @@ function origin_request_panel(?array $req): string
         <div><span>Rythme demandé</span><b><?= (int) $req['sessions_week'] ?> × <?= (int) $req['minutes'] ?> min / sem.</b></div>
         <div><span>Public · âge · genre</span><b><?= e($req['audience']) ?><?= $req['age'] ? ' · ' . (int) $req['age'] . ' ans' : '' ?><?= $req['gender'] ? ' · ' . e($req['gender']) : '' ?></b></div>
         <div><span>Jours souhaités</span><b><?= e($days) ?></b></div>
-        <?php if (!empty($req['wish_ranges'])): ?><div><span>Disponibilités</span><b><?= e(ranges_label($req['wish_ranges'])) ?> (Alger)<?= $off ? ' · ' . e(ranges_label($req['wish_ranges'], $off)) . " chez l'élève" : '' ?></b></div><?php endif ?>
+        <?php if (!empty($req['wish_ranges'])): ?><div><span>Disponibilités</span><b><?= e(ranges_label($req['wish_ranges'])) ?> (<?= e(tz_city()) ?>)<?= $off ? ' · ' . e(ranges_label($req['wish_ranges'], $off)) . " chez l'élève" : '' ?></b></div><?php endif ?>
         <?php if ($req['parent_name']): ?><div><span>Parent</span><b><?= e($req['parent_name']) ?></b></div><?php endif ?>
         <?php if ($req['email']): ?><div><span>E-mail</span><b><?= e($req['email']) ?></b></div><?php endif ?>
         <?php if (!empty($req['trial'])): ?><div><span>Séance d'essai</span><b>demandée</b></div><?php endif ?>
@@ -1315,7 +1321,7 @@ function enrollment_pause_panel(array $e): string
         foreach (teacher_change_candidates($eid) as $c) $opts .= '<option value="' . $c['t']['id'] . '">' . e($c['t']['name']) . ($c['free'] ? ' — libre sur l\'ancien créneau' : ($c['why'] ? ' — ' . $c['why'] : '')) . '</option>';
         $h .= '<label class="f">Enseignante<select name="teacher_id">' . $opts . '</select></label>'
             . '<label class="f">Durée d\'une séance<select name="minutes">' . options_html([30 => '30 min', 45 => '45 min', 60 => '1 h', 90 => '1 h 30', 120 => '2 h'], (int) $plan['minutes']) . '</select></label>';
-        $h .= slot_rows_html($plan['slots'], "Heure d'Alger. Pré-rempli avec ses créneaux d'avant la pause. Deux séances le même jour possibles si elles ne se chevauchent pas.");
+        $h .= slot_rows_html($plan['slots'], ucfirst(heure_ref()) . ". Pré-rempli avec ses créneaux d'avant la pause. Deux séances le même jour possibles si elles ne se chevauchent pas.");
     }
     if ($plan['blocks']) {
         $h .= '<div class="wide flash bad" style="margin:0"><b>L\'ancien créneau n\'est plus libre.</b> ' . e(implode(' ', $plan['blocks']));
@@ -1353,7 +1359,7 @@ function teacher_change_panel(array $e, ?array $req, ?array $grp): string
       <?php else: ?>
         <details <?= $search ? 'open' : '' ?>><summary class="small">Les disponibilités ont changé ? Les corriger avant de chercher</summary>
           <form method="post" class="dispo-form" data-dispo-form style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="act" value="enr_teacher_search"><input type="hidden" name="id" value="<?= $e['id'] ?>">
-            <p class="muted small" style="margin:0 0 6px">Heures d'Alger. Rien n'est modifié dans la demande d'origine.</p>
+            <p class="muted small" style="margin:0 0 6px"><?= e(ucfirst(heure_ref())) ?>. Rien n'est modifié dans la demande d'origine.</p>
             <?= dispos_fields($search['post'] ?? request_to_form($req)) ?>
             <div class="row" style="margin-top:8px"><button class="btn">Chercher avec ces disponibilités</button></div></form></details>
         <?php if ($opts): $_SESSION['tchange_opts'][$e['id']] = $opts; ?>
@@ -1418,7 +1424,7 @@ function admin_view_inscription(): string
             <?php $pdi = package_delete_info((int) $pk['id']); if ($pdi['allowed']): ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="act" value="pkg_delete"><input type="hidden" name="id" value="<?= $pk['id'] ?>"><button class="btn small ghost danger" data-confirm="Supprimer le forfait <?= e($pk['code']) ?> (<?= e(hrs($pk['hours'])) ?>) ? <?= $pdi['sessions'] ?> séance(s) prévue(s) seront retirées du planning<?= $pdi['payments'] ? ' et ' . $pdi['payments'] . ' encaissement(s) (' . e(money($pdi['paid'])) . ') supprimés' : '' ?>.">Supprimer</button></form>
             <?php else: ?><span class="muted small" title="Des séances ont déjà eu lieu : ce forfait ne peut plus être supprimé.">séances faites</span><?php endif ?>
         <dialog id="dlgPay<?= $pk['id'] ?>"><form method="post" enctype="multipart/form-data"><?= csrf_field() ?><input type="hidden" name="act" value="pkg_pay"><input type="hidden" name="id" value="<?= $pk['id'] ?>"><h3>Encaisser · <?= e($pk['code']) ?></h3>
-          <div class="form"><label class="f">Montant (€)<input name="amount" type="number" step="0.01" min="0.01" required value="<?= max(0, round($sol, 2)) ?>"></label><label class="f">Mode<select name="method"><?= options_html(modes_paiement()) ?></select></label><label class="f">Date<input type="date" name="date" value="<?= today() ?>"></label><label class="f">Justificatif<input type="file" name="proof" accept="image/*,application/pdf"></label><?= no_proof_fields() ?></div>
+          <div class="form"><label class="f">Montant (<?= e(devise_eleves()) ?>)<input name="amount" type="number" step="0.01" min="0.01" required value="<?= max(0, round($sol, 2)) ?>"></label><label class="f">Mode<select name="method"><?= options_html(modes_paiement()) ?></select></label><label class="f">Date<input type="date" name="date" value="<?= today() ?>"></label><label class="f">Justificatif<input type="file" name="proof" accept="image/*,application/pdf"></label><?= no_proof_fields() ?></div>
           <div class="row right"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Encaisser</button></div></form></dialog>
         <?php $pkStarted = package_pointed((int) $pk['id']); $rate = price_for((int) $e['subject_id'], $e['type']); $auto = round($rate * (float) $pk['hours'] * (1 - (float) $pk['discount'] / 100), 2); $manual = abs((float) $pk['price'] - $auto) >= 0.01; ?>
         <dialog id="dlgEdit<?= $pk['id'] ?>"><form method="post" data-pkg-form data-rate="<?= e($rate) ?>"><?= csrf_field() ?><input type="hidden" name="act" value="pkg_edit"><input type="hidden" name="id" value="<?= $pk['id'] ?>"><h3>Modifier le forfait <?= e($pk['code']) ?></h3>
@@ -1430,7 +1436,7 @@ function admin_view_inscription(): string
             <label class="f">Remise (%)<input name="discount" type="number" min="0" max="100" step="1" value="<?= e((float) $pk['discount']) ?>"></label>
             <label class="c wide"><input type="radio" name="recalc" value="1" <?= !$manual ? 'checked' : '' ?>> Prix calculé : <?= money($rate) ?> × heures − remise = <b data-pkg-auto><?= money($auto) ?></b></label>
             <label class="c wide"><input type="radio" name="recalc" value="0" <?= $manual ? 'checked' : '' ?>> Prix fixé à la main</label>
-            <label class="f">Prix (€)<input name="price" type="number" step="0.01" min="0" value="<?= e($pk['price']) ?>"></label>
+            <label class="f">Prix (<?= e(devise_eleves()) ?>)<input name="price" type="number" step="0.01" min="0" value="<?= e($pk['price']) ?>"></label>
             <label class="f">Justification (si prix à la main)<input name="price_note" value="<?= e($pk['price_note']) ?>"></label>
           </div>
           <div class="row right"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div></form></dialog></td></tr>
@@ -1479,9 +1485,9 @@ function admin_view_inscription(): string
         <?php endif ?>
         </div></fieldset>
         <fieldset class="fset"><legend>3. Prix et paiement</legend><div class="form">
-          <label class="f">Prix du forfait (€)<input name="price" type="number" step="0.01" min="0" placeholder="<?= e(money($price * 8)) ?> au tarif"><small class="muted">Vide = tarif normal</small></label>
+          <label class="f">Prix du forfait (<?= e(devise_eleves()) ?>)<input name="price" type="number" step="0.01" min="0" placeholder="<?= e(money($price * 8)) ?> au tarif"><small class="muted">Vide = tarif normal</small></label>
           <label class="f">Raison du prix imposé<input name="price_note" placeholder="Ex. : tarif fratrie, reprise V3…"></label>
-          <label class="f">Déjà payé (€)<input name="amount" type="number" step="0.01" min="0" value="0"></label>
+          <label class="f">Déjà payé (<?= e(devise_eleves()) ?>)<input name="amount" type="number" step="0.01" min="0" value="0"></label>
           <label class="f">Mode de paiement<select name="method"><?= options_html(modes_paiement()) ?></select></label>
         </div></fieldset>
         <div class="row"><button class="btn primary">Créer le forfait et les séances</button></div></form></div>
@@ -1506,7 +1512,7 @@ function admin_view_inscription(): string
             <span class="row" style="gap:6px;margin-top:4px"><button type="button" class="btn small" data-set-hours="<?= e(hours_value($std)) ?>">Standard (<?= hrs($std) ?>)</button><?php if ($lastH > 0 && abs($lastH - $std) > 0.01): ?><button type="button" class="btn small" data-set-hours="<?= e(hours_value($lastH)) ?>">Comme le dernier (<?= hrs($lastH) ?>)</button><?php endif ?></span></p>
           <?php if ($dues): ?><p class="small wide" style="margin:0"><span class="pill p-warn">Solde dû des forfaits précédents : <?= money($dueT) ?></span> <?= e(implode(' · ', array_map(fn($d) => $d['code'] . ' ' . money($d['due']), $dues))) ?> — réglé en premier avec ce paiement.</p><?php endif ?>
           <p class="wide" style="margin:0"><?= $dues ? 'Total à encaisser (solde dû + nouveau forfait) : ' : 'Total à encaisser : ' ?><b data-total><?= money($dueT + $price * $std) ?></b> <span class="small" data-partial></span></p>
-          <label class="f">Montant reçu (€)<input name="amount" type="number" step="0.01" min="0" required data-amount-input value="<?= number_format($dueT + $price * $std, 2, '.', '') ?>"></label><label class="f">Mode<select name="method"><?= options_html(modes_paiement()) ?></select></label>
+          <label class="f">Montant reçu (<?= e(devise_eleves()) ?>)<input name="amount" type="number" step="0.01" min="0" required data-amount-input value="<?= number_format($dueT + $price * $std, 2, '.', '') ?>"></label><label class="f">Mode<select name="method"><?= options_html(modes_paiement()) ?></select></label>
           <label class="f wide">Justificatif<input type="file" name="proof" accept="image/*,application/pdf"></label><?= no_proof_fields() ?><div class="wide"><button class="btn primary">Renouveler</button></div></form><?php endif ?></div>
       <?= teacher_change_panel($e, $req, $grp) ?>
     </div>
@@ -1573,7 +1579,7 @@ function pay_actions(array $pa): string
     $h = '<button type="button" class="btn small ghost" data-open="dlgPayEdit' . $id . '">Modifier</button> ' . pay_delete_button($pa);
     $h .= '<dialog id="dlgPayEdit' . $id . '"><form method="post" enctype="multipart/form-data"><input type="hidden" name="_csrf" value="' . csrf_token() . '"><input type="hidden" name="act" value="pay_edit"><input type="hidden" name="payment_id" value="' . $id . '">'
         . '<h3>Modifier l\'encaissement ' . e($pa['code']) . '</h3><p class="muted small" style="margin:0">' . e($pa['kind']) . '. La modification est notée au journal.</p><div class="form">'
-        . '<label class="f">Montant (€)<input name="amount" type="number" step="0.01" min="0.01" required value="' . e($pa['amount']) . '"></label>'
+        . '<label class="f">Montant (' . e(devise_eleves()) . ')<input name="amount" type="number" step="0.01" min="0.01" required value="' . e($pa['amount']) . '"></label>'
         . '<label class="f">Date<input name="date" type="date" max="' . today() . '" required value="' . e($pa['paid_on']) . '"></label>'
         . '<label class="f">Mode<select name="method">' . options_html(array_values(array_unique(array_merge(modes_paiement(), array_filter([(string) $pa['method']])))), $pa['method']) . '</select></label>'
         . '<label class="f">Remplacer le justificatif<input type="file" name="proof" accept="image/*,application/pdf"></label>'
@@ -1729,7 +1735,7 @@ function cand_panel_html(): string
           <p class="small muted" style="margin:8px 0 4px">Niveaux</p><div class="cand-tags"><?= $tags((string) $a['levels']) ?: '—' ?></div>
           <p class="small muted" style="margin:8px 0 4px">Public</p><div class="cand-tags"><?= $tags((string) $a['audiences']) ?: '—' ?></div>
           <p class="small muted" style="margin:8px 0 4px">Types de cours</p><div class="cand-tags"><?= $tags((string) $a['types']) ?: '—' ?></div></div>
-        <div class="cand-sec"><h4>Disponibilités (heure d'Alger)</h4><?php if ($dis): ?><div class="cand-week"><?php foreach (J3 as $i => $jn): ?><div class="<?= $byDay[$i] ? '' : 'off' ?>"><b><?= e($jn) ?></b><?php foreach ($byDay[$i] as $d): ?><span><?= hm((int) $d['debut']) ?>–<?= hm((int) $d['fin']) ?></span><?php endforeach ?></div><?php endforeach ?></div><?php else: ?><p class="muted small" style="margin:0">Aucune plage indiquée.</p><?php endif ?></div>
+        <div class="cand-sec"><h4>Disponibilités (<?= e(heure_ref()) ?>)</h4><?php if ($dis): ?><div class="cand-week"><?php foreach (J3 as $i => $jn): ?><div class="<?= $byDay[$i] ? '' : 'off' ?>"><b><?= e($jn) ?></b><?php foreach ($byDay[$i] as $d): ?><span><?= hm((int) $d['debut']) ?>–<?= hm((int) $d['fin']) ?></span><?php endforeach ?></div><?php endforeach ?></div><?php else: ?><p class="muted small" style="margin:0">Aucune plage indiquée.</p><?php endif ?></div>
         <?php if ($a['bio']): ?><div class="cand-sec"><h4>Présentation</h4><p class="small" style="white-space:pre-line;margin:0"><?= e($a['bio']) ?></p></div><?php endif ?>
         <?php if ($a['file_path']): ?><div class="cand-sec"><a class="btn" href="<?= url('fichier', ['cand' => $a['id']]) ?>" target="_blank" rel="noopener">Voir le diplôme / CV</a></div><?php endif ?>
         <div class="cand-sec"><h4>Notes internes <span class="muted small">(non visibles par la candidate)</span></h4><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="cand_note"><input type="hidden" name="id" value="<?= $a['id'] ?>"><textarea name="notes" rows="3" maxlength="2000" placeholder="Entretien prévu, impressions, points à vérifier…" style="width:100%"><?= e((string) ($a['admin_notes'] ?? '')) ?></textarea><button class="btn small" style="margin-top:6px">Enregistrer la note</button></form></div>
@@ -1802,7 +1808,7 @@ function admin_view_parametres(): string
               <div class="wide"><button class="btn primary">Ajouter</button></div></form></div>
             <?php break;
         case 'tarifs': ?>
-            <div class="panel"><h3>Tarifs élèves (€ par heure)</h3><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="prices_save"><div class="tbl-wrap"><table><thead><tr><th>Matière</th><?php foreach (TYPES as $t): ?><th class="r"><?= $t ?></th><?php endforeach ?></tr></thead><tbody>
+            <div class="panel"><h3>Tarifs élèves (<?= e(devise_eleves()) ?> par heure)</h3><form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="prices_save"><div class="tbl-wrap"><table><thead><tr><th>Matière</th><?php foreach (TYPES as $t): ?><th class="r"><?= $t ?></th><?php endforeach ?></tr></thead><tbody>
               <?php foreach (subjects() as $s): ?><tr><td><?= e($s['name']) ?></td><?php foreach (['ind' => 'price_ind', 'bin' => 'price_bin', 'col' => 'price_col'] as $k => $col): ?><td class="r"><input name="price[<?= $s['id'] ?>][<?= $k ?>]" type="number" step="0.05" min="0" value="<?= e($s[$col]) ?>" style="width:90px;text-align:right" aria-label="<?= e($s['name'] . ' ' . $k) ?>"></td><?php endforeach ?></tr><?php endforeach ?>
             </tbody></table></div><button class="btn primary">Enregistrer les tarifs</button></form><p class="muted small">La rémunération des enseignants se règle sur la fiche de chaque enseignant.</p></div>
             <?php break;
@@ -1811,7 +1817,7 @@ function admin_view_parametres(): string
             $nOwn = (int) val('SELECT COUNT(DISTINCT teacher_id) FROM teacher_rates'); ?>
             <div class="panel"><h3>Rémunération des enseignantes</h3>
               <form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="pay_save">
-                <label class="f">Devise des salaires<input name="devise_salaires" maxlength="8" value="<?= e($cur) ?>" placeholder="DA, €, …"></label>
+                <label class="f">Devise des salaires<input name="devise_salaires" maxlength="8" value="<?= e($cur) ?>" placeholder="symbole ou code : EUR, DA, MAD…"></label>
                 <div class="f wide"><span>Mode de calcul</span>
                   <label class="c"><input type="radio" name="mode_remuneration" value="seance" <?= $mode === 'seance' ? 'checked' : '' ?>> <span><b>À l'heure de cours (recommandé)</b> : l'enseignante est payée pour l'heure qu'elle donne, selon le type de cours, quel que soit le nombre d'élèves. Une séance de binôme ou de groupe compte une fois. Simple à vérifier et prévisible pour elle.</span></label>
                   <label class="c"><input type="radio" name="mode_remuneration" value="eleve" <?= $mode === 'eleve' ? 'checked' : '' ?>> <span><b>À l'heure et par élève</b> : une séance de binôme ou de groupe est payée autant de fois qu'il y a d'élèves (présents ou absents non justifiés).</span></label></div>
@@ -1828,13 +1834,13 @@ function admin_view_parametres(): string
             <div class="panel"><form method="post" class="pkg-form settings-form"><?= csrf_field() ?><input type="hidden" name="act" value="settings_save"><input type="hidden" name="form_options" value="1">
               <fieldset class="fset"><legend>1. L'institut</legend><div class="form">
                 <label class="f">Nom de l'institut<input name="nom_institut" value="<?= e(setting('nom_institut')) ?>"></label>
-                <label class="f">Site web (peut afficher le formulaire d'inscription)<input name="site_web" value="<?= e(setting('site_web', 'https://www.institutelanis.com')) ?>" placeholder="https://www.institutelanis.com"></label>
+                <label class="f">Site web (peut afficher le formulaire d'inscription)<input name="site_web" value="<?= e(setting('site_web', '')) ?>" placeholder="https://www.mon-institut.fr"></label>
                 <label class="f">Indicatif des familles (numéro sans indicatif)<input name="indicatif_defaut" value="<?= e(setting('indicatif_defaut')) ?>" placeholder="+33"></label>
-                <label class="f">Indicatif des enseignantes (numéro sans indicatif)<input name="indicatif_enseignants" value="<?= e(setting('indicatif_enseignants', '+213')) ?>" placeholder="+213"></label>
+                <label class="f">Indicatif des enseignantes (numéro sans indicatif)<input name="indicatif_enseignants" value="<?= e(ind_enseignants()) ?>" placeholder="ex. +33"></label>
                 <label class="f wide">Lien de cours de secours (si l'enseignante n'a ni lien Zoom ni lien Google Meet)<input name="lien_cours" value="<?= e(setting('lien_cours')) ?>" placeholder="https://…"></label>
               </div></fieldset>
               <fieldset class="fset"><legend>2. Forfaits et groupes</legend><div class="form">
-                <label class="f">Frais d'inscription (€, une seule fois)<input name="frais_inscription" type="number" step="0.5" min="0" value="<?= e(setting('frais_inscription')) ?>"></label>
+                <label class="f">Frais d'inscription (<?= e(devise_eleves()) ?>, une seule fois)<input name="frais_inscription" type="number" step="0.5" min="0" value="<?= e(setting('frais_inscription')) ?>"></label>
                 <label class="f">Semaines d'un forfait standard<input name="semaines_forfait" type="number" min="1" value="<?= e(setting('semaines_forfait')) ?>"></label>
                 <label class="f">Créneau gardé après la fin d'un forfait (jours, 0 = sans limite)<input name="garde_creneau_fin" type="number" min="0" max="120" value="<?= e(setting('garde_creneau_fin', '14')) ?>"></label>
                 <label class="f">Seuil de renouvellement (heures restantes)<input name="seuil_renouvellement" type="number" step="0.5" min="0" value="<?= e(setting('seuil_renouvellement')) ?>"></label>
@@ -1853,7 +1859,7 @@ function admin_view_parametres(): string
                 <label class="c wide"><input type="checkbox" name="essai_actif" value="1" <?= trials_enabled() ? 'checked' : '' ?>> Séances d'essai (décochée : plus aucun essai, ni pour les familles ni pour vous)</label>
                 <label class="c wide"><input type="checkbox" name="essai_formulaire" value="1" <?= setting('essai_formulaire', '1') === '1' ? 'checked' : '' ?>> Afficher la case « séance d'essai » sur le formulaire en ligne et dans l'espace famille <span class="muted small">(décochée : seule l'administration programme les essais)</span></label>
                 <label class="f">Durée d'une séance d'essai (minutes)<input name="duree_essai" type="number" min="15" max="120" step="5" value="<?= e(setting('duree_essai', '30')) ?>"></label>
-                <label class="f">Prix d'une séance d'essai (€, 0 = offerte)<input name="prix_essai" type="number" min="0" step="0.5" value="<?= e(setting('prix_essai', '0')) ?>"></label>
+                <label class="f">Prix d'une séance d'essai (<?= e(devise_eleves()) ?>, 0 = offerte)<input name="prix_essai" type="number" min="0" step="0.5" value="<?= e(setting('prix_essai', '0')) ?>"></label>
                 <p class="wide muted small" style="margin:0">Un essai payant est facturé au tarif du cours (matière et type : individuel, binôme, collectif), au prorata de sa durée, et l'enseignante n'est rémunérée que pour un essai payant. Un seul essai offert par élève, réservé aux nouveaux élèves. Un deuxième essai (autre formation) ou l'essai d'un élève déjà inscrit est marqué payant ; vous pouvez toujours le rendre offert sur la séance d'essai.</p>
                 <label class="f">Réservation d'un créneau proposé (jours, 0 = aucune)<input name="duree_reservation" type="number" min="0" max="30" value="<?= e(setting('duree_reservation', '3')) ?>"></label>
                 <label class="f">Relancer une famille sans réponse après (jours)<input name="relance_jours" type="number" min="1" max="30" value="<?= e((string) relance_days()) ?>"></label>
@@ -1970,15 +1976,15 @@ function admin_view_parametres(): string
               <?php foreach (rows('SELECT source, COUNT(*) n FROM requests GROUP BY source ORDER BY n DESC') as $s): ?><tr><td><?= e($s['source']) ?></td><td class="r num"><?= (int) $s['n'] ?></td></tr><?php endforeach ?>
             </tbody></table></div></div>
             <?php $formUrl = base_url() . '/index.php?p=inscription'; $embedUrl = $formUrl . '&embed=1';
-            $embedCode = '<iframe id="elanis-form" src="' . $embedUrl . '" title="Inscription ' . institut() . '" style="width:100%;min-height:980px;border:0" loading="lazy"></iframe>' . "\n"
-                . "<script>window.addEventListener('message',function(e){if(e.origin!=='" . base_url() . "'||!e.data||!e.data.elanis)return;var f=document.getElementById('elanis-form');if(e.data.height)f.style.height=e.data.height+'px';if(e.data.top)f.scrollIntoView({behavior:'smooth'});});</script>";
+            $embedCode = '<iframe id="yasmo-form" src="' . $embedUrl . '" title="Inscription ' . institut() . '" style="width:100%;min-height:980px;border:0" loading="lazy"></iframe>' . "\n"
+                . "<script>window.addEventListener('message',function(e){if(e.origin!=='" . base_url() . "'||!e.data||!e.data.yasmo)return;var f=document.getElementById('yasmo-form');if(e.data.height)f.style.height=e.data.height+'px';if(e.data.top)f.scrollIntoView({behavior:'smooth'});});</script>";
             $qr = qr_svg($formUrl, 180); ?>
             <div class="panel"><h3>Formulaire d'inscription en ligne</h3>
               <p class="small" style="margin:0 0 10px">Ouvert à tous, sans compte. Chaque demande arrive dans <b>Demandes</b> avec ses créneaux déjà calculés. Le catalogue et les tarifs se mettent à jour tout seuls.</p>
               <div class="row" style="align-items:flex-start;gap:20px;flex-wrap:wrap">
                 <div style="flex:1;min-width:260px;display:flex;flex-direction:column;gap:12px">
                   <div><div class="eyebrow">1. Lien direct (bouton du site, WhatsApp, réseaux)</div><div class="row" style="margin-top:4px"><input id="formUrl" readonly value="<?= e($formUrl) ?>" style="flex:1;min-width:0"><button type="button" class="btn" data-copy="formUrl">Copier</button><a class="btn" href="<?= e($formUrl) ?>" target="_blank" rel="noopener">Ouvrir</a></div></div>
-                  <div><div class="eyebrow">2. Dans une page du site (WordPress : bloc « HTML personnalisé »)</div><textarea id="embedCode" readonly style="min-height:110px;font-family:var(--f-mono);font-size:.75rem;margin-top:4px"><?= e($embedCode) ?></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn primary" data-copy="embedCode">Copier le code</button><span class="muted small">Autorisé seulement sur <?= e(setting('site_web', 'https://www.institutelanis.com')) ?> (Réglages).</span></div></div>
+                  <div><div class="eyebrow">2. Dans une page du site (WordPress : bloc « HTML personnalisé »)</div><textarea id="embedCode" readonly style="min-height:110px;font-family:var(--f-mono);font-size:.75rem;margin-top:4px"><?= e($embedCode) ?></textarea><div class="row" style="margin-top:6px"><button type="button" class="btn primary" data-copy="embedCode">Copier le code</button><span class="muted small">Autorisé seulement sur <?= e(setting('site_web', '')) ?> (Réglages).</span></div></div>
                 </div>
                 <div style="text-align:center"><div class="eyebrow">3. QR code (affiches)</div><div style="background:#fff;padding:6px;border-radius:8px;line-height:0;border:1px solid var(--line);margin:6px 0"><?= $qr ?></div>
                   <a class="btn small" download="qr-inscription.svg" href="data:image/svg+xml;base64,<?= base64_encode(qr_svg($formUrl, 1000)) ?>">Télécharger</a></div>
@@ -2057,7 +2063,7 @@ function teacher_students_panel(int $tid): string
     <div class="panel" id="eleves"><div class="row" style="justify-content:space-between"><h3>Ses élèves <span class="pill p-info"><?= count($list) ?></span></h3>
       <a class="btn small" href="<?= url('admin/planning', ['ens' => $tid]) ?>">Son planning</a></div>
     <?php if (!$list): ?><p class="muted" style="margin:0">Aucun élève actif pour l'instant.</p><?php else: ?>
-    <div class="tbl-wrap"><table><thead><tr><th>Élève</th><th>Formation</th><th>Créneaux (Alger)</th><th class="r">Heures restantes</th><th>Prochaine séance</th><th>Contact</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table><thead><tr><th>Élève</th><th>Formation</th><th>Créneaux (<?= e(tz_city()) ?>)</th><th class="r">Heures restantes</th><th>Prochaine séance</th><th>Contact</th></tr></thead><tbody>
     <?php foreach ($list as $e):
         $sch = row('SELECT slots, minutes FROM schedules WHERE enrollment_id = ? ORDER BY id DESC LIMIT 1', [$e['id']]);
         $next = row('SELECT date, start_min FROM sessions WHERE enrollment_id = ? AND status = ? AND date >= ? ORDER BY date, start_min LIMIT 1', [$e['id'], ST_PREVUE, today()]);
@@ -2083,7 +2089,7 @@ function admin_view_enseignant(): string
     $id = (int) get('id', 0);
     $ts = teachers_full();
     $t = $ts[$id] ?? ['id' => 0, 'zoom_link' => '', 'name' => '', 'phone' => '', 'status' => 'Actif', 'max_students' => 8, 'course_ids' => [], 'levels_a' => ['Débutant', 'Intermédiaire'], 'audiences_a' => publics(),
-        'types_a' => TYPES, 'genders_a' => GENRES, 'rates' => [], 'dispo' => [], 'country' => 'Algérie', 'notes' => '', 'access_hash' => null, 'code' => ''];
+        'types_a' => TYPES, 'genders_a' => GENRES, 'rates' => [], 'dispo' => [], 'country' => '', 'notes' => '', 'access_hash' => null, 'code' => ''];
     $dispoRows = $id ? rows('SELECT * FROM availabilities WHERE teacher_id = ? ORDER BY weekday, start_min', [$id]) : [];
     $by = [];
     foreach (courses() as $c) $by[$c['subject']][] = $c;
@@ -2092,9 +2098,9 @@ function admin_view_enseignant(): string
     <?= head_block($id ? $t['name'] : 'Nouvel enseignant', $id ? e($t['code']) . ' · ' . $t['students'] . ' élève(s) actif(s) · ' . (($t['zoom_link'] ?? '') || ($t['meet_link'] ?? '') ? 'cours sur ' . ROOM_PLATFORMS[($t['room_pref'] ?? '') === 'meet' && ($t['meet_link'] ?? '') ? 'meet' : (($t['zoom_link'] ?? '') ? 'zoom' : 'meet')] : '<span class="pill p-warn">sans salle de cours</span>') : '' . ($id ? ' · ' . app_status_html('enseignant', $id, $t['app_installed_at'] ?? null) : ''), '<a class="btn" href="' . url('admin/enseignantes') . '">← Liste des enseignantes</a>' . ($id ? ' <a class="btn" href="' . url('admin/planning', ['ens' => $id, 'v' => 'cal']) . '">Voir sa semaine</a>' : '')) ?>
     <?= shown_code_box() ?>
     <form method="post" class="panel" style="display:flex;flex-direction:column;gap:14px"><?= csrf_field() ?><input type="hidden" name="act" value="teacher_save"><input type="hidden" name="id" value="<?= $id ?>">
-      <div class="form"><label class="f">Nom<input name="name" required value="<?= e($t['name']) ?>"></label><label class="f">Indicatif<input name="phone_prefix" list="prefixes" value="<?= e(setting('indicatif_enseignants', '+213')) ?>" pattern="\+\d{1,4}" style="max-width:110px" title="Utilisé seulement si le numéro est saisi sans indicatif (ex. 0664…)"></label>
-        <datalist id="prefixes"><option value="+213">Algérie</option><option value="+33">France</option><option value="+32">Belgique</option><option value="+212">Maroc</option><option value="+216">Tunisie</option><option value="+44">Royaume-Uni</option><option value="+41">Suisse</option><option value="+1">Canada</option></datalist>
-        <label class="f">WhatsApp<?php if (can_contacts()): ?><input name="phone" value="<?= e($t['phone']) ?>" placeholder="0664 12 34 56 ou +213 664 12 34 56"><?php else: ?><input value="<?= e(tel_show($t['phone'])) ?>" disabled><?php endif ?></label>
+      <div class="form"><label class="f">Nom<input name="name" required value="<?= e($t['name']) ?>"></label><label class="f">Indicatif<input name="phone_prefix" list="prefixes" value="<?= e(ind_enseignants()) ?>" pattern="\+\d{1,4}" style="max-width:110px" title="Utilisé seulement si le numéro est saisi sans indicatif (ex. 0664…)"></label>
+        <datalist id="prefixes"><?php foreach (INDICATIFS as $k => [, $pn]): ?><option value="<?= e($k) ?>"><?= e($pn) ?></option><?php endforeach ?></datalist>
+        <label class="f">WhatsApp<?php if (can_contacts()): ?><input name="phone" value="<?= e($t['phone']) ?>" placeholder="numéro, avec ou sans indicatif"><?php else: ?><input value="<?= e(tel_show($t['phone'])) ?>" disabled><?php endif ?></label>
         <label class="f">Élèves max<input type="number" name="max_students" min="1" value="<?= (int) $t['max_students'] ?>"></label><label class="f">Statut<select name="status"><?= options_html(['Actif', 'Inactif'], $t['status']) ?></select></label>
         <label class="f">Pays<input name="country" value="<?= e($t['country']) ?>"></label></div>
       <div><div class="eyebrow">Formations proposées</div><?php foreach ($by as $s => $cs): ?><div style="margin-top:6px"><b class="small"><?= e($s) ?></b><div class="checks"><?php foreach ($cs as $c): ?><label class="c"><input type="checkbox" name="courses[]" value="<?= $c['id'] ?>" <?= in_array((int) $c['id'], $t['course_ids'], true) ? 'checked' : '' ?>> <?= e($c['name']) ?></label><?php endforeach ?></div></div><?php endforeach ?></div>
@@ -2118,7 +2124,7 @@ function admin_view_enseignant(): string
     <?php foreach (teacher_profile_pending($id) as $pq): ?><?= profile_request_panel($pq) ?><?php endforeach ?>
     <?= teacher_students_panel($id) ?>
     <div class="grid2">
-      <div class="panel"><h3>Disponibilités (heure d'Alger)</h3><?= dispo_editor($dispoRows, '<input type="hidden" name="id" value="' . $id . '">') ?></div>
+      <div class="panel"><h3>Disponibilités (<?= e(heure_ref()) ?>)</h3><?= dispo_editor($dispoRows, '<input type="hidden" name="id" value="' . $id . '">') ?></div>
       <div class="panel"><h3>Accès à l'espace enseignant</h3><p class="muted small"><?= $t['access_hash'] ? 'Un code est actif. En créer un nouveau désactive l\'ancien.' : 'Aucun code pour l\'instant.' ?></p>
         <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="teacher_code"><input type="hidden" name="id" value="<?= $id ?>"><button class="btn primary"><?= $t['access_hash'] ? 'Créer un nouveau code' : 'Créer le code et le message' ?></button></form></div>
     </div>
@@ -2138,7 +2144,7 @@ function admin_view_groupes(): string
     ob_start(); ?>
     <?= head_block('Groupes', 'Binômes et collectifs : un créneau partagé, un forfait par élève. Taille maximale : ' . group_capacity('Binôme') . ' en binôme, ' . group_capacity('Collectif') . ' en collectif (Paramètres → Réglages).') ?>
     <div class="filters"><a href="<?= url('admin/groupes') ?>" aria-current="<?= $st !== 'Fermé' ? 'true' : 'false' ?>">Ouverts</a><a href="<?= url('admin/groupes', ['st' => 'Fermé']) ?>" aria-current="<?= $st === 'Fermé' ? 'true' : 'false' ?>">Fermés</a></div>
-    <div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Groupe</th><th>Formation</th><th>Enseignante</th><th>Créneaux (Alger)</th><th>Élèves</th><th>Salle de cours</th><th></th></tr></thead><tbody>
+    <div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Groupe</th><th>Formation</th><th>Enseignante</th><th>Créneaux (<?= e(tz_city()) ?>)</th><th>Élèves</th><th>Salle de cours</th><th></th></tr></thead><tbody>
     <?php foreach ($gs as $g): $m = group_members((int) $g['id']); $cap = group_capacity($g['type']); ?>
       <tr><td class="mono"><?= e($g['code']) ?><br><span class="muted small"><?= e($g['type']) ?></span></td><td><?= e($g['cn']) ?><br><span class="muted small"><?= e($g['level']) ?></span></td><td><?= e($g['tn']) ?></td>
         <td class="num"><?= e(slots_text(json_decode($g['slots'], true) ?: [])) ?><br><span class="muted small"><?= (int) $g['minutes'] ?> min</span></td>
@@ -2317,7 +2323,7 @@ function admin_view_configuration(): string
       <label class="f">Position du symbole<select name="devise_position"><option value="apres" <?= setting('devise_position', 'apres') !== 'avant' ? 'selected' : '' ?>>Après (40,00 EUR)</option><option value="avant" <?= setting('devise_position', 'apres') === 'avant' ? 'selected' : '' ?>>Avant ($40.00)</option></select></label>
       <label class="f">Séparateur décimal<select name="separateur_decimal"><option value="," <?= setting('separateur_decimal', ',') !== '.' ? 'selected' : '' ?>>Virgule (1 250,50)</option><option value="." <?= setting('separateur_decimal', ',') === '.' ? 'selected' : '' ?>>Point (1,250.50)</option></select></label>
       <label class="f">Indicatif des familles (numéro saisi sans indicatif)<input name="indicatif_defaut" value="<?= e(setting('indicatif_defaut', '')) ?>" placeholder="+33"></label>
-      <label class="f">Indicatif des enseignants<input name="indicatif_enseignants" value="<?= e(setting('indicatif_enseignants', '')) ?>" placeholder="+213"></label>
+      <label class="f">Indicatif des enseignants<input name="indicatif_enseignants" value="<?= e(setting('indicatif_enseignants', '')) ?>" placeholder="ex. +33"></label>
     <?php break; case 3: $subs = subjects(); ?>
       <?php if (!$subs): ?><label class="f wide">Partir d'un modèle de catalogue<select name="catalogue"><?php foreach (CATALOGUES as $k => $c): ?><option value="<?= e($k) ?>"><?= e($c['label'] . ' — ' . $c['desc']) ?></option><?php endforeach ?></select><small class="muted">Vous ajoutez ensuite vos propres matières et formations dans Paramètres → Catalogue. Enregistrez pour voir les tarifs.</small></label>
       <?php else: ?><div class="wide"><p class="small" style="margin:0 0 8px">Tarif à l'heure payé par l'élève (<?= e(devise_eleves()) ?>), par matière et type de cours.</p><div class="tbl-wrap"><table><thead><tr><th>Matière</th><?php foreach (TYPES as $t): ?><th class="r"><?= e(type_label($t)) ?></th><?php endforeach ?></tr></thead><tbody>

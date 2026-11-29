@@ -43,22 +43,19 @@ header('Content-Type: text/html; charset=utf-8');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Connexion · <?= e(institut()) ?></title>
-<link rel="icon" href="assets/favicon.png">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#6E4757">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="index.php?p=manifest">
+<meta name="theme-color" content="<?= e(brand_tokens()['accent']) ?>">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="El Anis">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap">
+<meta name="apple-mobile-web-app-title" content="<?= e(institut()) ?>">
 <link rel="stylesheet" href="assets/app.css?v=31">
+<?= brand_head() ?>
 <script src="assets/print.js" defer></script>
 </head>
 <body>
 <div class="login">
   <div class="box">
-    <img class="logo-light" src="assets/logo.png" alt="<?= e(institut()) ?>">
-    <img class="logo-dark" src="assets/logo-mark-light.png" alt="<?= e(institut()) ?>">
+    <?= brand_logo_img('logo') ?: '<h1 class="brand-name">' . e(institut()) . '</h1>' ?>
     <?php if ($error): ?><div class="flash bad" role="alert"><?= e($error) ?></div><?php endif ?>
     <?php if ($mode === 'admin2fa'): ?>
       <h2>Double vérification</h2>

@@ -585,3 +585,10 @@ function msg_salut(string $nom = ''): string
     $islam = (string) setting('pack_messages', 'neutre') === 'islamique';
     return ($islam ? '🌸 Assalamou alaykoum' : 'Bonjour') . ($nom !== '' ? ' ' . $nom : '');
 }
+
+/** Petites formules des pages publiques (« merci », « in shaa Allah ») selon le jeu de messages choisi. */
+function pack_phrase(string $k): string
+{
+    $islam = (string) setting('pack_messages', 'neutre') === 'islamique';
+    return ['merci' => $islam ? ', barak Allahou fikoum' : '', 'insha' => $islam ? ', in shaa Allah' : ''][$k] ?? '';
+}

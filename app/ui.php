@@ -83,22 +83,19 @@ function layout(string $title, string $content, array $nav = [], string $current
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title><?= e($title) ?> · <?= e(institut()) ?></title>
-<link rel="icon" href="assets/favicon.png">
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#6E4757">
-<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="index.php?p=manifest">
+<meta name="theme-color" content="<?= e(brand_tokens()['accent']) ?>">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="El Anis">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Mulish:wght@400;500;600;700;800&family=Amiri:wght@400;700&display=swap">
-<link rel="stylesheet" href="assets/app.css?v=46">
+<meta name="apple-mobile-web-app-title" content="<?= e(institut()) ?>">
+<link rel="stylesheet" href="assets/app.css?v=47">
+<?= brand_head() ?>
 <script src="assets/app.js?v=25" defer></script>
 <script src="assets/dispo.js?v=1" defer></script>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="index.php"><img class="logo-light" src="assets/logo-mark.png" alt=""><img class="logo-dark" src="assets/logo-mark-light.png" alt=""><span><b><?= e(institut()) ?></b><small><?= e(['admin' => 'Administration', 'enseignant' => 'Espace enseignant', 'famille' => 'Espace famille'][$u['role'] ?? ''] ?? '') ?></small></span></a>
+  <a class="brand" href="index.php"><?= brand_logo_img('logo_carre', '', '') ?><span><b><?= e(institut()) ?></b><small><?= e(['admin' => 'Administration', 'enseignant' => 'Espace enseignant', 'famille' => 'Espace famille'][$u['role'] ?? ''] ?? '') ?></small></span></a>
   <?php if ($nav):
       $curLabel = '';
       foreach ($nav as [$key, $label, $badge]) if ($current === $key) $curLabel = $label;
@@ -110,9 +107,9 @@ function layout(string $title, string $content, array $nav = [], string $current
 <div class="shell">
   <nav class="rail" id="rail" aria-label="Modules">
     <?php foreach ($nav as [$key, $label, $badge]): ?>
-      <a href="<?= url($key) ?>" <?= $current === $key ? 'aria-current="page"' : '' ?>><span class="lbl"><?= e($label) ?></span><?php if ($badge): ?><span class="badge"><?= (int) $badge ?></span><?php elseif (isset(NAV_AR[$key])): ?><span class="ar" lang="ar"><?= NAV_AR[$key] ?></span><?php endif ?></a>
+      <a href="<?= url($key) ?>" <?= $current === $key ? 'aria-current="page"' : '' ?>><span class="lbl"><?= e($label) ?></span><?php if ($badge): ?><span class="badge"><?= (int) $badge ?></span><?php endif ?></a>
     <?php endforeach ?>
-    <div class="rail-foot"><img src="assets/logo-mark-light.png" alt=""><span><?= e(institut()) ?></span></div>
+    <div class="rail-foot"><?= brand_logo_img('logo', 'chip') ?><span class="powered"><img src="assets/yasmo/yasmo-symbole-fonce.svg" alt="" width="14" height="14"> propulsé par <?= PRODUCT_NAME ?></span></div>
   </nav>
   <main><div class="wrap">
     <?php if (setting('donnees_demo', '0') === '1'): ?><div class="flash demo" role="note"><b>Données de démonstration.</b> Tout est fictif<?= ($u['role'] ?? '') === 'admin' ? ' : avant la mise en service, videz-les dans <a href="' . url('admin/import') . '">Paramètres → Sources des demandes → Ouvrir la reprise</a>' : '' ?>.</div><?php endif ?>
@@ -125,16 +122,12 @@ function layout(string $title, string $content, array $nav = [], string $current
 <?php
 }
 
-/** Noms arabes discrets des rubriques principales (menu). */
-const NAV_AR = ['prof/aide' => 'مساعدة', 'admin' => 'الرئيسية', 'admin/demandes' => 'الطلبات', 'admin/planning' => 'الجدول', 'admin/absences' => 'الغياب', 'admin/eleves' => 'الطلاب', 'admin/groupes' => 'المجموعات', 'admin/salaires' => 'الأجور',
-    'prof' => 'أسبوعي', 'prof/eleves' => 'طلابي', 'prof/supports' => 'الدروس', 'prof/disponibilites' => 'أوقاتي', 'prof/heures' => 'ساعاتي', 'prof/devoirs' => 'الواجبات', 'prof/absences' => 'غياباتي', 'famille/devoirs' => 'الواجبات', 'famille/supports' => 'الدروس', 'famille' => 'فضائي', 'famille/seances' => 'الحصص', 'famille/paiements' => 'المدفوعات'];
-
 function head_block(string $title, string $intro = '', string $actions = ''): string
 {
     return '<div class="head"><div><span class="ornament"></span><h2>' . e($title) . '</h2>' . ($intro ? '<p>' . $intro . '</p>' : '') . '</div>' . ($actions ? '<div class="row">' . $actions . '</div>' : '') . '</div>';
 }
 
-/** Date et heure locales (Alger) d'un horodatage enregistré en UTC. */
+/** Date et heure locales (heure de l'institut) d'un horodatage enregistré en UTC. */
 function fdt(?string $utc): string { if (!$utc) return '—'; $t = strtotime($utc . ' UTC'); return date('j/m', $t) . ' à ' . date('H:i', $t); }
 /* ---------- durée réelle et rapport de cours ---------- */
 function session_duration_label(array $x): string
@@ -226,7 +219,7 @@ function dispo_editor(array $rows, string $hidden = '', string $addBtnClass = 'b
                 . '<form method="post" class="inline" data-keep-scroll>' . csrf_field() . $hidden . '<input type="hidden" name="act" value="dispo_del"><input type="hidden" name="dispo_id" value="' . $did . '"><button title="Supprimer" aria-label="Supprimer la plage" data-confirm="Supprimer la plage ' . JOURS[$i] . ' ' . hm((int) $d['start_min']) . '–' . hm((int) $d['end_min']) . ' ?">×</button></form></span>'
                 . '<dialog id="dispoEd' . $did . '"><form method="post" data-keep-scroll>' . csrf_field() . $hidden . '<input type="hidden" name="act" value="dispo_edit"><input type="hidden" name="dispo_id" value="' . $did . '"><h3>Modifier la plage</h3>'
                 . '<div class="form"><label class="f">Jour<select name="weekday">' . jours_options($i) . '</select></label><label class="f">De<input type="time" name="from" step="900" value="' . hm((int) $d['start_min']) . '" required></label><label class="f">À<input type="time" name="to" step="900" value="' . hm((int) $d['end_min']) . '" required></label></div>'
-                . '<p class="muted small">Heure d\'Alger. Les cours déjà programmés ne changent pas.</p><div class="row right"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div></form></dialog>';
+                . '<p class="muted small">' . ucfirst(heure_ref()) . '. Les cours déjà programmés ne changent pas.</p><div class="row right"><button type="button" class="btn" data-close>Annuler</button><button class="btn primary">Enregistrer</button></div></form></dialog>';
         }
         $h .= '</div>';
     }
@@ -393,7 +386,7 @@ function notif_card(string $who, bool $onboard = false): string
 }
 
 /** Semaine d'une enseignante en grille (heures × jours) : disponibilités, séances, essais, créneaux réservés, absences.
- *  $admin : les blocs mènent aux fiches et chaque demi-heure libre propose une inscription directe pré-remplie. Heure d'Alger. */
+ *  $admin : les blocs mènent aux fiches et chaque demi-heure libre propose une inscription directe pré-remplie. Heure de l'institut. */
 function week_calendar_html(int $tid, string $monday, bool $admin): string
 {
     $days = array_map(fn($i) => add_days($monday, $i), range(0, 6));

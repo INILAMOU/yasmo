@@ -26,15 +26,14 @@ $pay = $r ? (trim((string) setting('coordonnees_paiement', '')) ?: (string) sett
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Justificatif de paiement · <?= e(institut()) ?></title>
-<link rel="icon" href="assets/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="assets/app.css?v=46">
+<?= brand_head() ?>
 <script src="assets/app.js?v=25" defer></script>
 </head>
 <body class="wiz-page">
 <main class="wiz-wrap">
   <header class="wiz-brand">
-    <img class="logo-light" src="assets/logo.png" alt="<?= e(institut()) ?>"><img class="logo-dark" src="assets/logo-mark-light.png" alt="<?= e(institut()) ?>">
+    <?= brand_logo_img('logo') ?: '<h1 class="brand-name">' . e(institut()) . '</h1>' ?>
   </header>
   <section class="wiz-card">
   <?php if (!$r): ?>
@@ -42,7 +41,7 @@ $pay = $r ? (trim((string) setting('coordonnees_paiement', '')) ?: (string) sett
     <p class="wiz-lead">Ce lien n'est plus actif : l'inscription est peut-être déjà validée. Écrivez-nous sur WhatsApp si vous avez un doute.</p>
   <?php elseif ($sent || $r['status'] === DEM_VERIF): ?>
     <h1>Justificatif bien reçu</h1>
-    <p class="wiz-lead">Merci <?= e(first_name($r)) ?>, barak Allahou fikoum. Nous vérifions le paiement et vous écrivons sur WhatsApp pour confirmer l'inscription, in shaa Allah.</p>
+    <p class="wiz-lead">Merci <?= e(first_name($r)) ?><?= pack_phrase('merci') ?>. Nous vérifions le paiement et vous écrivons sur WhatsApp pour confirmer l'inscription<?= pack_phrase('insha') ?>.</p>
   <?php elseif ($expired): ?>
     <h1>Proposition expirée</h1>
     <p class="wiz-lead">Le créneau n'est plus réservé. Écrivez-nous sur WhatsApp : nous vous en proposons un nouveau.</p>

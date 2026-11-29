@@ -15,6 +15,7 @@ set_exception_handler(function (Throwable $e) {
 migrate();
 $p = (string) ($_GET['p'] ?? '');
 // Logo et icône de l'institut : publics, sans session (ils s'affichent aussi sur la connexion et le formulaire).
+if ($p === 'manifest') { require APP . '/pages/manifest.php'; exit; }
 if ($p === 'marque') brand_serve((string) ($_GET['f'] ?? 'logo'));
 // Mot choisi pour les enseignants (Paramètres → Listes), appliqué au texte des pages.
 ob_start('vocab_buffer');

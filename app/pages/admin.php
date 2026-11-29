@@ -213,7 +213,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (!empty($o['groupe'])) $old['group_id'] = (int) $o['groupe'];
                     else { $old['teacher_id'] = (int) $o['tid']; $old['slot_day'] = array_map(fn($x) => (string) $x['jour'], $o['slots']); $old['slot_time'] = array_map(fn($x) => hm((int) $x['debut']), $o['slots']); }
                     $_SESSION['old_post'] = $old;
-                    flash('Créneau repris de la recherche (heure d\'Alger) : complétez l\'élève et le forfait.');
+                    flash('Créneau repris de la recherche (' . heure_ref() . ') : complétez l\'élève et le forfait.');
                     redirect(url('admin/inscrire'));
                 }
                 $_SESSION['old_post'] = $old + ['wish_tz' => $sp['wish_tz'] ?? 'local'];
@@ -258,7 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $age = (int) post('age') ?: null;
                 $base = ['name' => (string) post('name'), 'first_name' => (string) post('first_name', ''), 'last_name' => (string) post('last_name', ''), 'phone' => (string) post('phone'), 'email' => (string) post('email', ''), 'parent_name' => (string) post('parent_name', ''),
                     'age' => $age, 'audience' => in_array(post('audience'), publics(), true) ? post('audience') : audience_for_age($age, 'Adultes'),
-                    'gender' => in_array(post('gender'), GENRES, true) ? post('gender') : null, 'wish_is_alger' => post('wish_tz') === 'alger',
+                    'gender' => in_array(post('gender'), GENRES, true) ? post('gender') : null, 'wish_is_ref' => post('wish_tz') === 'ref',
                     'wish_text' => (string) post('wish_text', ''), 'trial' => (bool) post('trial')] + dispos_base(posted_dispos());
                 if (!$base['ranges']) $base['wish_min'] = 18 * 60;
                 if (!empty($existing)) $base += ['student_id' => (int) $existing['id'], 'family_id' => (int) $existing['family_id']];
@@ -585,7 +585,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash('Tarifs enregistrés.');
                 break;
             case 'pay_save':
-                set_setting('devise_salaires', mb_substr(trim((string) post('devise_salaires')), 0, 8) ?: '€');
+                set_setting('devise_salaires', mb_substr(trim((string) post('devise_salaires')), 0, 8) ?: devise_eleves());
                 set_setting('mode_remuneration', post('mode_remuneration') === 'eleve' ? 'eleve' : 'seance');
                 foreach (PAY_KEYS as $type => $k) set_setting($k, post($k) === '' || post($k) === null ? '' : (string) max(0, num(post($k))));
                 audit('remuneration', pay_mode() . ' ' . json_encode(common_rates(), JSON_UNESCAPED_UNICODE) . ' ' . pay_currency());
@@ -602,10 +602,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (isset($_POST['lien_cours'])) $_POST['lien_cours'] = clean_meeting_link(post('lien_cours'));
                 if (isset($_POST['site_web'])) {
                     $sw = rtrim((string) post('site_web'), '/');
-                    if ($sw !== '' && !preg_match('#^https://[a-z0-9.-]+\.[a-z]{2,}$#i', $sw)) throw new RuntimeException("Adresse du site : indiquez seulement le début, par exemple https://www.institutelanis.com");
+                    if ($sw !== '' && !preg_match('#^https://[a-z0-9.-]+\.[a-z]{2,}$#i', $sw)) throw new RuntimeException("Adresse du site : indiquez seulement le début, par exemple https://www.mon-institut.fr");
                     $_POST['site_web'] = $sw;
                 }
-                foreach (['indicatif_defaut', 'indicatif_enseignants'] as $k) if (isset($_POST[$k]) && !preg_match('/^\+\d{1,4}$/', (string) post($k))) throw new RuntimeException('Indicatif invalide : écrivez par exemple +213 ou +33.');
+                foreach (['indicatif_defaut', 'indicatif_enseignants'] as $k) if (isset($_POST[$k]) && !preg_match('/^\+\d{1,4}$/', (string) post($k))) throw new RuntimeException('Indicatif invalide : écrivez par exemple +33 ou +1.');
                 if (isset($_POST['form_options'])) { $_POST['afficher_tarifs'] = post('afficher_tarifs') ? '1' : '0'; $_POST['essai_actif'] = post('essai_actif') ? '1' : '0'; $_POST['essai_formulaire'] = post('essai_formulaire') ? '1' : '0'; $_POST['notifications'] = post('notifications') ? '1' : '0';
                 if (isset($_POST['garde_creneau_fin'])) $_POST['garde_creneau_fin'] = (string) min(120, max(0, (int) post('garde_creneau_fin')));
                 if (isset($_POST['rappel_minutes'])) $_POST['rappel_minutes'] = (string) min(120, max(0, (int) post('rappel_minutes'))); $_POST['rapports_famille'] = post('rapports_famille') ? '1' : '0'; }
@@ -757,7 +757,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     case 2:
                         if (!in_array((string) post('fuseau_institut'), timezone_identifiers_list(), true)) throw new RuntimeException('Fuseau horaire inconnu.');
                         if ($lim('devise_eleves', 8) === '') throw new RuntimeException('Indiquez la devise des élèves.');
-                        foreach (['indicatif_defaut', 'indicatif_enseignants'] as $k) if ($lim($k) !== '' && !preg_match('/^\+\d{1,4}$/', $lim($k))) throw new RuntimeException('Indicatif invalide : écrivez par exemple +213 ou +33.');
+                        foreach (['indicatif_defaut', 'indicatif_enseignants'] as $k) if ($lim($k) !== '' && !preg_match('/^\+\d{1,4}$/', $lim($k))) throw new RuntimeException('Indicatif invalide : écrivez par exemple +33 ou +1.');
                         set_setting('fuseau_institut', (string) post('fuseau_institut'));
                         set_setting('devise_eleves', $lim('devise_eleves', 8));
                         set_setting('devise_position', post('devise_position') === 'avant' ? 'avant' : 'apres');
@@ -907,7 +907,7 @@ function save_teacher(?int $id): int
     if ($name === '') throw new RuntimeException('Indiquez le nom de l\'enseignant.');
     $courseIds = array_map('intval', (array) ($_POST['courses'] ?? []));
     if (!$courseIds) throw new RuntimeException('Cochez au moins une formation.');
-    $data = ['name' => $name, 'phone' => norm_tel((string) post('phone'), $al, preg_match('/^\+\d{1,4}$/', (string) post('phone_prefix')) ? (string) post('phone_prefix') : (string) setting('indicatif_enseignants', '+213')), 'status' => post('status') === 'Inactif' ? 'Inactif' : 'Actif', 'max_students' => (int) post('max_students', 8),
+    $data = ['name' => $name, 'phone' => norm_tel((string) post('phone'), $al, preg_match('/^\+\d{1,4}$/', (string) post('phone_prefix')) ? (string) post('phone_prefix') : ind_enseignants()), 'status' => post('status') === 'Inactif' ? 'Inactif' : 'Actif', 'max_students' => (int) post('max_students', 8),
         'levels' => implode(', ', (array) ($_POST['levels'] ?? [])), 'audiences' => implode(', ', (array) ($_POST['audiences'] ?? [])),
         'types' => implode(', ', (array) ($_POST['types'] ?? [])), 'genders' => implode(', ', (array) ($_POST['genders'] ?? [])), 'country' => post('country'), 'notes' => post('notes'), 'zoom_link' => clean_meeting_link(post('zoom_link'), 'zoom') ?: null, 'meet_link' => clean_meeting_link(post('meet_link'), 'meet') ?: null, 'room_pref' => post('room_pref') === 'meet' && post('meet_link') ? 'meet' : (post('zoom_link') || !post('meet_link') ? 'zoom' : 'meet'),
         'title' => in_array(post('title'), teacher_titles(), true) ? post('title') : teacher_titles()[0]];

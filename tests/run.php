@@ -61,7 +61,7 @@ ok($d1['source_key'] === 'Inscription Cours Coran|20261018080418|imini|0', 'clé
 ok($d1['phone'] === '+33676908390', 'téléphone normalisé en +33');
 ok((int) $d1['minutes'] === 60 && (int) $d1['sessions_week'] === 2, '2 h / 2 séances = 60 min');
 ok($d1['days'] === '0,4', 'jours lundi et vendredi');
-$off = offset_vs_alger('Europe/Paris');
+$off = offset_vs_ref('Europe/Paris');
 ok((int) $d1["wish_min"] === (21 * 60 - $off), "21 h en France converti en heure d'Alger (décalage $off min)");
 ok($d1['status'] === DEM_NOUVELLE && count(json_decode($d1['options'], true)) >= 1, 'créneaux proposés');
 $opts = json_decode($d1['options'], true);
@@ -71,12 +71,12 @@ ok($d2['status'] === DEM_ATTENTE && str_contains($d2['alert'], 'propose la forma
 
 section('Filtre de genre (Nour n\'accepte que des élèves féminines)');
 $idM = create_request(['name' => 'Karim Test', 'phone' => '+33611111111', 'audience' => 'Adultes', 'gender' => 'Masculin', 'level' => 'Débutant', 'course_id' => $C('Les trois fondements'),
-    'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0], 'wish_min' => 20 * 60, 'wish_is_alger' => true], 'Test');
+    'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0], 'wish_min' => 20 * 60, 'wish_is_ref' => true], 'Test');
 ok(row('SELECT status FROM requests WHERE id = ?', [$idM])['status'] === DEM_ATTENTE, 'élève masculin non proposé à Nour');
 
 section('Inscription en un clic + frais une seule fois + fratrie');
 $r1 = create_request(['name' => 'Lina Moreau', 'phone' => '+33664858210', 'parent_name' => 'Claire Moreau', 'audience' => 'Enfants', 'level' => 'Débutant', 'course_id' => $C('Arabe'),
-    'type' => 'Individuel', 'sessions_week' => 2, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_alger' => true], 'Test');
+    'type' => 'Individuel', 'sessions_week' => 2, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_ref' => true], 'Test');
 $req = row('SELECT * FROM requests WHERE id = ?', [$r1]);
 $o = json_decode($req['options'], true)[0];
 ok($o['tid'] === $samira && $o['slots'][0]['debut'] === 18 * 60, 'Samira lundi/mercredi 18:00 en premier choix');
@@ -105,7 +105,7 @@ ok(package_paid((int) $p1['id']) === 40.0 && (int) $lina['fee_paid'] === 1, 'res
 $fam = (int) $lina['family_id'];
 
 $r2 = create_request(['name' => 'Adam Moreau', 'phone' => '0664858210', 'audience' => 'Adolescents', 'level' => 'Débutant', 'course_id' => $C('Arabe'), 'type' => 'Individuel',
-    'sessions_week' => 2, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_alger' => true], 'Test');
+    'sessions_week' => 2, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_ref' => true], 'Test');
 $req2 = row('SELECT * FROM requests WHERE id = ?', [$r2]);
 $o2 = json_decode($req2['options'], true)[0];
 ok(!($o2['tid'] === $samira && $o2['slots'][0]['debut'] === 18 * 60 && $o2['slots'][0]['jour'] === 0), "le créneau de Lina n'est plus proposé");
@@ -118,7 +118,7 @@ ok((int) val('SELECT COUNT(*) FROM students') === 2, 'deux élèves distincts');
 ok((int) val("SELECT COUNT(*) FROM payments WHERE student_id = ? AND kind = \"Frais d'inscription\"", [$adam['id']]) === 1, "Adam paie ses propres frais (nouvel élève)");
 
 $r3 = create_request(['name' => 'Lina Moreau', 'phone' => '+33 6 64 85 82 10', 'audience' => 'Enfants', 'level' => 'Débutant', 'course_id' => $C('Règles du Tajwid'), 'type' => 'Individuel',
-    'sessions_week' => 1, 'minutes' => 60, 'days' => [5], 'wish_min' => 11 * 60, 'wish_is_alger' => true], 'Test');
+    'sessions_week' => 1, 'minutes' => 60, 'days' => [5], 'wish_min' => 11 * 60, 'wish_is_ref' => true], 'Test');
 $req3 = row('SELECT * FROM requests WHERE id = ?', [$r3]);
 ok(!str_contains(msg_proposal($req3), "frais d'inscription"), 'élève déjà inscrite : pas de frais dans le message');
 update('requests', $r3, ['status' => DEM_PROPOSE]);
@@ -220,7 +220,7 @@ update('teachers', $samira, ['zoom_link' => null]);
 section('Groupes : binômes et collectifs');
 insert('teacher_rates', ['teacher_id' => $yacine, 'subject_id' => $S('Anglais'), 'type' => 'Binôme', 'rate' => 2.5]);
 $bin = fn($name, $tel) => create_request(['name' => $name, 'phone' => $tel, 'audience' => 'Adultes', 'level' => 'Débutant', 'course_id' => $C('Anglais'), 'type' => 'Binôme',
-    'sessions_week' => 1, 'minutes' => 60, 'days' => [1], 'wish_min' => 19 * 60, 'wish_is_alger' => true], 'Test');
+    'sessions_week' => 1, 'minutes' => 60, 'days' => [1], 'wish_min' => 19 * 60, 'wish_is_ref' => true], 'Test');
 $ra = $bin('Sara Binôme', '+33600000001');
 $rowa = row('SELECT * FROM requests WHERE id = ?', [$ra]);
 ok($rowa['status'] === DEM_ATTENTE && str_starts_with((string) $rowa['alert'], NOGROUP_ALERT) && str_contains(msg_no_group($rowa), 'binôme') && str_contains(msg_no_group($rowa), 'individuel'), 'binôme sans groupe existant : pas de nouveau groupe automatique, message prêt');
@@ -341,7 +341,7 @@ $rq = row('SELECT * FROM requests WHERE id = ?', [$rid]);
 ok($rq['wish_ranges'] === '480-720,1140-1320', 'plages enregistrées (fuseau du navigateur prioritaire sur l\'indicatif)');
 ok(ranges_label($rq['wish_ranges']) === '08:00–12:00, 19:00–22:00', 'plages lisibles');
 $rid2 = create_request(['name' => 'Test Plages Paris', 'phone' => '+33612000998', 'course_id' => array_key_first(courses()), 'type' => 'Individuel', 'ranges' => [[19 * 60, 22 * 60]], 'tz' => 'Pas/Valide'], 'Test');
-$off = offset_vs_alger('Europe/Paris');
+$off = offset_vs_ref('Europe/Paris');
 ok(row('SELECT wish_ranges FROM requests WHERE id = ?', [$rid2])['wish_ranges'] === (1140 - $off) . '-' . (1320 - $off), 'fuseau invalide ignoré : conversion depuis l\'indicatif +33');
 q('DELETE FROM requests WHERE id IN (?, ?)', [$rid, $rid2]);
 
@@ -519,11 +519,11 @@ q("UPDATE enrollments SET status = 'Terminée' WHERE id = ?", [$ru['enrollment_i
 
 section('Modifier ou supprimer une demande');
 $rq = create_request(['name' => 'Demande Erreur', 'phone' => '+33600000851', 'topics' => [$ang], 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60,
-    'ranges' => [[1, 18 * 60, 21 * 60]], 'wish_is_alger' => true], 'Saisie manuelle');
+    'ranges' => [[1, 18 * 60, 21 * 60]], 'wish_is_ref' => true], 'Saisie manuelle');
 $form = request_to_form(row('SELECT * FROM requests WHERE id = ?', [$rq]));
 ok(($form['j'][1]['de'] ?? '') === '18:00' && ($form['j'][1]['a'] ?? '') === '21:00' && isset($form['f'][(int) courses()[$ang]['subject_id']]), 'la demande se recharge dans le formulaire (formation, jour, heures en heure d\'Alger)');
 $msgU = update_request($rq, ['name' => 'Demande Corrigée', 'phone' => '+33600000851', 'topics' => [$ang], 'course_id' => $ang, 'type' => 'Binôme', 'sessions_week' => 1, 'minutes' => 45,
-    'ranges' => [[3, 9 * 60, 12 * 60]], 'wish_is_alger' => true]);
+    'ranges' => [[3, 9 * 60, 12 * 60]], 'wish_is_ref' => true]);
 $rqr = row('SELECT * FROM requests WHERE id = ?', [$rq]);
 ok($rqr['name'] === 'Demande Corrigée' && $rqr['type'] === 'Binôme' && (int) $rqr['minutes'] === 45 && $rqr['wish_ranges'] === '3:540-720' && $rqr['status'] !== DEM_INSCRITE, 'demande modifiée : nom, formule, durée, disponibilités');
 ok(str_contains((string) $rqr['history'], 'modifiée') && (bool) val("SELECT COUNT(*) FROM audit_log WHERE action = 'demande_modifiee'"), 'modification notée (historique et journal)');
@@ -535,7 +535,7 @@ ok(str_contains((function () use ($r1) { try { update_request((int) $r1['request
 section('Demande pour un élève déjà inscrit');
 [$sNo] = insert_coded('students', 'EL', ['family_id' => insert('families', ['phone' => null, 'parent_name' => 'Parent Sans Tel', 'created_at' => now_utc()]), 'name' => 'Élève Sans Tel', 'status' => 'Actif', 'fee_paid' => 1, 'created_at' => now_utc()]);
 $nbS = (int) val('SELECT COUNT(*) FROM students');
-$rx2 = create_request(['name' => 'Élève Sans Tel', 'phone' => '', 'student_id' => $sNo, 'topics' => [$ang], 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'ranges' => [[6, 13 * 60, 15 * 60]], 'wish_is_alger' => true], 'Saisie manuelle');
+$rx2 = create_request(['name' => 'Élève Sans Tel', 'phone' => '', 'student_id' => $sNo, 'topics' => [$ang], 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'ranges' => [[6, 13 * 60, 15 * 60]], 'wish_is_ref' => true], 'Saisie manuelle');
 ok((int) row('SELECT student_id FROM requests WHERE id = ?', [$rx2])['student_id'] === $sNo, 'la demande garde le lien avec la fiche de l\'élève');
 $optsX = json_decode((string) row('SELECT options FROM requests WHERE id = ?', [$rx2])['options'], true) ?: [];
 if (!$optsX) { q('UPDATE requests SET options = ?, status = ? WHERE id = ?', [json_encode([['tid' => $yacine, 'nom' => 'Yacine', 'slots' => [['jour' => 6, 'debut' => 13 * 60]], 'score' => 0]]), DEM_NOUVELLE, $rx2]); }
@@ -558,13 +558,13 @@ ok(norm_tel('0664 46 69 85', $al, '+213') === '+213664466985', "numéro d'enseig
 
 section('Plus de propositions ; recherche sans enregistrement');
 $nReq = (int) val('SELECT COUNT(*) FROM requests');
-$res = search_slots([$S('Arabe') => ['topics' => [$C('Arabe')], 'level' => 'Débutant', 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60]], ['age' => '30', 'tz' => 'Africa/Algiers', 'wish_tz' => 'alger']);
+$res = search_slots([$S('Arabe') => ['topics' => [$C('Arabe')], 'level' => 'Débutant', 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60]], ['age' => '30', 'tz' => 'Africa/Algiers', 'wish_tz' => 'ref']);
 $o = $res[$S('Arabe')]['options'] ?? [];
 ok(count($o) > 3, 'plus de 3 propositions disponibles (' . count($o) . ')');
 ok(count($o) <= MAX_OPTIONS, 'au plus ' . MAX_OPTIONS . ' propositions');
 ok(count(array_unique(array_map(fn($x) => json_encode($x['slots']), $o))) === count($o), 'pas de proposition en double');
 ok((int) val('SELECT COUNT(*) FROM requests') === $nReq, 'la recherche n\'enregistre aucune demande');
-$res2 = search_slots([$S('Arabe') => ['topics' => [$C('Arabe')], 'level' => 'Débutant', 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60]], ['age' => '30', 'tz' => 'Africa/Algiers', 'wish_tz' => 'alger', 'j' => [5 => ['on' => '1', 'm' => ['matin']]]]);
+$res2 = search_slots([$S('Arabe') => ['topics' => [$C('Arabe')], 'level' => 'Débutant', 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60]], ['age' => '30', 'tz' => 'Africa/Algiers', 'wish_tz' => 'ref', 'j' => [5 => ['on' => '1', 'm' => ['matin']]]]);
 $first = $res2[$S('Arabe')]['options'][0] ?? null;
 ok($first && (int) $first['slots'][0]['jour'] === 5 && (int) $first['slots'][0]['debut'] >= 600, 'disponibilité samedi matin : samedi matin en premier');
 
@@ -679,7 +679,7 @@ section("Demande d'origine et changement d'enseignante");
 $salma = $mk('Salma CHANGEMENT', ['Arabe'], [[1, 18, 22], [5, 9, 13]], ['Arabe' => 3], ['genders' => 'Féminin']);
 $karim = $mk('Karim CHANGEMENT', ['Arabe'], [[1, 18, 22], [3, 18, 22]], ['Arabe' => 3], ['genders' => 'Masculin', 'audiences' => 'Adultes']);
 $ridC = create_request(['name' => 'Ilyas ORIGINE', 'phone' => '+33612000777', 'age' => 30, 'audience' => 'Adultes', 'gender' => 'Masculin', 'course_id' => $C('Arabe'), 'type' => 'Individuel', 'level' => 'Débutant',
-    'sessions_week' => 1, 'minutes' => 60, 'tz' => 'Africa/Algiers', 'wish_is_alger' => true, 'ranges' => [[0, 18 * 60, 22 * 60], [1, 18 * 60, 22 * 60], [3, 18 * 60, 22 * 60]], 'days' => [0, 1, 3], 'wish_text' => 'Pas le week-end'], 'Test changement');
+    'sessions_week' => 1, 'minutes' => 60, 'tz' => 'Africa/Algiers', 'wish_is_ref' => true, 'ranges' => [[0, 18 * 60, 22 * 60], [1, 18 * 60, 22 * 60], [3, 18 * 60, 22 * 60]], 'days' => [0, 1, 3], 'wish_text' => 'Pas le week-end'], 'Test changement');
 $rC = row('SELECT * FROM requests WHERE id = ?', [$ridC]);
 $optsC = json_decode($rC['options'], true);
 $iS = array_search($samira, array_map(fn($o) => (int) $o['tid'], $optsC));
@@ -711,7 +711,7 @@ q("UPDATE enrollments SET status = 'Terminée' WHERE id = ?", [$eC]);
 
 section('Corrections du test sur l\'hébergement (AUD-18 à AUD-21)');
 $ridT = create_request(['name' => 'Salma CONFLIT', 'phone' => '+33639981111', 'age' => 29, 'audience' => 'Adultes', 'course_id' => $C('Arabe'), 'type' => 'Individuel', 'level' => 'Débutant',
-    'sessions_week' => 1, 'minutes' => 60, 'trial' => true, 'tz' => 'Africa/Algiers', 'wish_is_alger' => true], 'Test conflit');
+    'sessions_week' => 1, 'minutes' => 60, 'trial' => true, 'tz' => 'Africa/Algiers', 'wish_is_ref' => true], 'Test conflit');
 $rT = row('SELECT * FROM requests WHERE id = ?', [$ridT]);
 $oT = json_decode($rT['options'], true)[0];
 $dT = next_weekday((int) $oT['slots'][0]['jour']);

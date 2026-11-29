@@ -21,7 +21,7 @@ echo "Pages publiques"
 check "?p=login" "connexion" "Votre espace"
 check "?p=inscription" "inscription en ligne" "Demande d'inscription"
 check "?p=candidature" "candidature enseignante" "Enseigner avec nous"
-H=$(curl -sI "$B?p=inscription"); grep -q "frame-ancestors 'self' https://www.institutelanis.com" <<<"$H" && ! grep -qi "X-Frame-Options" <<<"$H" && echo "  ✓ formulaire affichable sur le site de l'institut seulement" || { echo "  ✗ en-tête d'affichage"; FAIL=1; }
+H=$(curl -sI "$B?p=inscription"); grep -q "frame-ancestors 'self'" <<<"$H" && ! grep -qi "X-Frame-Options" <<<"$H" && echo "  ✓ formulaire affichable sur le site de l'institut seulement" || { echo "  ✗ en-tête d'affichage"; FAIL=1; }
 grep -qi "Content-Security-Policy: script-src 'self'" <<<"$(curl -sI "$B?p=login")" && ! grep -rqE " on(click|change|submit)=" app public --include=*.php --include=*.js && echo "  ✓ politique des scripts : aucun script ni gestionnaire écrit dans les pages" || { echo "  ✗ politique des scripts"; FAIL=1; }
 grep -qi "X-Frame-Options: SAMEORIGIN" <<<"$(curl -sI "$B?p=login")" && echo "  ✓ autres pages non affichables ailleurs" || { echo "  ✗ X-Frame-Options"; FAIL=1; }
 CID=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";echo val("SELECT id FROM courses WHERE name=?",["Anglais"]);')
@@ -311,12 +311,12 @@ curl -s -b $J "$B?p=admin/forfaits" | grep -q "Consultation seule" && echo "  �
 check "?p=admin/demandes" "Secrétaire : Demandes accessibles"
 curl -s -b $J -L "$B?p=admin/parametres" | grep -q 'aria-current="page">Messages WhatsApp' && echo "  ✓ Secrétaire : Paramètres ouvre son premier onglet autorisé" || { echo "  ✗ premier onglet autorisé"; FAIL=1; }
 echo "Lien personnel de paiement"
-export ELANIS_ROOT=$(pwd)
+export YASMO_ROOT=$(pwd)
 cat > $T/mk.php <<'PHP'
 <?php
-require getenv('ELANIS_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
+require getenv('YASMO_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
 $C = (int) val("SELECT id FROM courses WHERE name = 'Arabe'");
-$id = create_request(['name' => 'Lina Moreau', 'phone' => '+33600000001', 'parent_name' => 'Claire', 'audience' => 'Enfants', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_alger' => true], 'Test');
+$id = create_request(['name' => 'Lina Moreau', 'phone' => '+33600000001', 'parent_name' => 'Claire', 'audience' => 'Enfants', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0, 2], 'wish_min' => 18 * 60, 'wish_is_ref' => true], 'Test');
 update('requests', $id, ['status' => DEM_PROPOSE, 'held_until' => gmdate('Y-m-d H:i:s', time() + 7200)]);
 $r = row('SELECT * FROM requests WHERE id = ?', [$id]);
 echo $id, ' ', pay_token($r);
@@ -335,7 +335,7 @@ curl -s -b $J -c $J -o $T/last.html --form-string _csrf=$tk --form-string method
 grep -q "Justificatif bien reçu" $T/last.html && echo "  ✓ justificatif envoyé" || { echo "  ✗ envoi"; grep -o 'flash bad[^<]*<' $T/last.html; FAIL=1; }
 cat > $T/st.php <<'PHP'
 <?php
-require getenv('ELANIS_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
+require getenv('YASMO_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
 $r = row('SELECT status,proof_path,method FROM requests WHERE id = ?', [(int) $argv[1]]);
 echo $r['status'], ' ', $r['method'], ' ', $r['proof_path'] ? 'preuve' : 'SANS';
 PHP
@@ -344,9 +344,9 @@ check "?p=paiement&t=$TK" "page après envoi" "Justificatif bien reçu"
 echo "Binôme ou collectif sans groupe"
 cat > $T/mk2.php <<'PHP'
 <?php
-require getenv('ELANIS_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
+require getenv('YASMO_ROOT') . '/app/bootstrap.php'; require_once APP . '/intake.php';
 $C = (int) val("SELECT id FROM courses WHERE name = 'Anglais'");
-$id = create_request(['name' => 'Solo Binome', 'phone' => '+33600077001', 'audience' => 'Adultes', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Collectif', 'sessions_week' => 1, 'minutes' => 60, 'days' => [1], 'wish_min' => 19 * 60, 'wish_is_alger' => true], 'Test');
+$id = create_request(['name' => 'Solo Binome', 'phone' => '+33600077001', 'audience' => 'Adultes', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Collectif', 'sessions_week' => 1, 'minutes' => 60, 'days' => [1], 'wish_min' => 19 * 60, 'wish_is_ref' => true], 'Test');
 $r = row('SELECT status,alert FROM requests WHERE id = ?', [$id]);
 echo $id, '|', $r['status'];
 PHP
@@ -359,7 +359,7 @@ curl -s -b $J -c $J "$B?p=admin/demandes&id=$RID" > $T/x.html; grep -q "passée 
 echo "Test du lien de salle"
 cat > $T/rt.php <<'PHP'
 <?php
-require getenv('ELANIS_ROOT') . '/app/bootstrap.php';
+require getenv('YASMO_ROOT') . '/app/bootstrap.php';
 $tid = (int) val('SELECT id FROM teachers ORDER BY id LIMIT 1');
 update('teachers', $tid, ['zoom_link' => 'https://us05web.zoom.us/j/1234567890?pwd=abc']);
 echo $tid;
@@ -371,10 +371,10 @@ curl -s -b $J -c $J "$B?p=admin/enseignant&id=$TID" | grep -q "Tester ce lien" &
 echo "Recherche des demandes : les personnes d'abord"
 cat > $T/rs.php <<'PHP'
 <?php
-require getenv('ELANIS_ROOT') . '/app/bootstrap.php';
+require getenv('YASMO_ROOT') . '/app/bootstrap.php';
 require_once APP . '/intake.php';
 $C = (int) val("SELECT id FROM courses WHERE name = 'Arabe'");
-$mk = fn($n, $ph) => create_request(['name' => $n, 'phone' => $ph, 'parent_name' => '', 'audience' => 'Adultes', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0], 'wish_min' => 18 * 60, 'wish_is_alger' => true], 'Test');
+$mk = fn($n, $ph) => create_request(['name' => $n, 'phone' => $ph, 'parent_name' => '', 'audience' => 'Adultes', 'level' => 'Débutant', 'course_id' => $C, 'type' => 'Individuel', 'sessions_week' => 1, 'minutes' => 60, 'days' => [0], 'wish_min' => 18 * 60, 'wish_is_ref' => true], 'Test');
 $a = $mk('Zulfa Unique', '+33600066001'); $b = $mk('Autre Personne', '+33600066002');
 update('requests', $b, ['course_label' => 'Cours de Zulfa']);
 PHP

@@ -41,7 +41,7 @@ const TZ_VILLES = [
     'Indian/Reunion' => ['La Réunion', 'de La Réunion'], 'Indian/Mayotte' => ['Mayotte', 'de Mayotte'], 'Australia/Sydney' => ['Sydney', 'de Sydney'],
     'UTC' => ['UTC', 'UTC'],
 ];
-/** « Alger », « Paris »… : nom court de la ville du fuseau de l'institut (en-têtes de colonnes « Créneaux (Paris) »). */
+/** « l'institut », « Paris »… : nom court de la ville du fuseau de l'institut (en-têtes de colonnes « Créneaux (Paris) »). */
 function tz_city(?string $tz = null): string
 {
     $tz ??= tz_ref();
@@ -62,9 +62,9 @@ function offset_vs_institut(string $tz, ?string $date = null): int
     return intdiv((new DateTimeZone($tz))->getOffset($d) - (new DateTimeZone(tz_ref()))->getOffset($d), 60);
 }
 /** Ancien nom (installations d'avant la version standard). */
-function offset_vs_alger(string $tz, ?string $date = null): int { return offset_vs_institut($tz, $date); }
+function offset_vs_ref(string $tz, ?string $date = null): int { return offset_vs_institut($tz, $date); }
 /** Une saisie « exprimée en heure de l'institut » : wish_tz vaut « ref » (ou « alger » dans les anciennes données). */
-function wish_is_ref($v): bool { return $v === 'ref' || $v === 'alger'; }
+function wish_is_ref($v): bool { return $v === 'ref' || $v === 'ref'; }
 
 /* ---------- indicatifs : pays et fuseau ---------- */
 /** Indicatif → [fuseau, pays]. Les indicatifs les plus longs sont testés en premier. */
@@ -118,6 +118,8 @@ function pays_from_tz(string $tz): string
     foreach (INDICATIFS as [$z, $pays]) if ($z === $tz) return $pays;
     return ['America/Montreal' => 'Canada', 'America/New_York' => 'États-Unis', 'Indian/Mayotte' => 'Mayotte'][$tz] ?? '';
 }
+/** Indicatif appliqué aux numéros d'enseignants saisis sans indicatif (à défaut : celui des familles). */
+function ind_enseignants(): string { return (string) (setting('indicatif_enseignants', '') ?: setting('indicatif_defaut', '')); }
 function norm_tel(string $raw, ?string &$alerte = null, ?string $indicatif = null): string
 {
     $t = preg_replace('/[^\d+]/', '', $raw);

@@ -36,12 +36,12 @@ document.addEventListener('change', e => {
   }
   if (t.matches('[data-price]')) {
     const form = t.form, h = parseHours(form.querySelector('[name=hours]')?.value), p = parseFloat(t.closest('[data-price]')?.dataset.price || form.dataset.price || 0);
-    const out = form.querySelector('[data-amount]'); if (out) out.value = (Math.round(h * p * 100) / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2 }) + ' €';
+    const out = form.querySelector('[data-amount]'); if (out) out.value = money(h * p);
   }
 });
 function selectText(el) { if (!el) return; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
 // Validation d'une demande : montant reçu = forfait + frais d'inscription (si la case est cochée), tant qu'il n'a pas été modifié à la main.
-/** Montant au format de l'institut (devise, position du symbole, séparateur décimal : window.VI_MONEY, posé par brand_head()). */
+/** Montant au format de l'institut (devise, position du symbole, séparateur décimal : balise vi-money, posée par brand_head()). */
 function money(x) {
   let f = { sym: '', pos: 'apres', dec: ',' };
   try { f = JSON.parse(document.querySelector('meta[name=vi-money]').content); } catch (e) { }
@@ -135,7 +135,7 @@ document.addEventListener('click', e => {
   if (!b.closest('[data-slot-list]').querySelector('.slot-row[hidden]')) b.hidden = true;
 });
 
-// Validation ou renouvellement à 0 € : on prévient avant d'activer un forfait sans paiement.
+// Validation ou renouvellement à zéro : on prévient avant d'activer un forfait sans paiement.
 document.addEventListener('submit', e => {
   const f = e.target.closest('form[data-zero-warn]');
   if (!f) return;
@@ -170,30 +170,6 @@ document.addEventListener('submit', e => {
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
 })();
-
-// Date hégirienne (calendrier Umm al-Qura) à côté de la date du jour.
-// Le français est composé ici (noms de mois fixes) : certains navigateurs ne connaissent pas les mois hégiriens en français
-// et affichaient « 30 mai 1448 av. J.-C. ».
-const HIJRI_FR = ['Mouharram', 'Safar', 'Rabi al-awal', 'Rabi ath-thani', 'Joumada al-oula', 'Joumada ath-thania', 'Rajab', 'Chaabane', 'Ramadan', 'Chawwal', 'Dhou al-qi\'da', 'Dhou al-hijja'];
-document.querySelectorAll('[data-hijri]').forEach(el => {
-  try {
-    const d = new Date(el.dataset.hijri + 'T12:00:00');
-    const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'numeric', year: 'numeric' });
-    if (!/^islamic/.test(f.resolvedOptions().calendar)) throw new Error('calendrier hégirien indisponible');
-    const p = Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
-    const day = parseInt(p.day, 10), month = parseInt(p.month, 10), year = parseInt(p.year, 10);
-    if (!(day >= 1 && day <= 30 && month >= 1 && month <= 12 && year > 1400)) throw new Error('date hégirienne invalide');
-    const fr = `${day === 1 ? '1er' : day} ${HIJRI_FR[month - 1]} ${year}`;
-    let ar = '';
-    try {
-      const fa = new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-arab', { day: 'numeric', month: 'long', year: 'numeric' });
-      if (/^islamic/.test(fa.resolvedOptions().calendar)) ar = fa.format(d).replace(/\s*هـ\s*$/, '');
-    } catch (e) { ar = ''; }
-    el.innerHTML = '';
-    el.append(fr + (ar ? ' ' : ''));
-    if (ar) { const s = document.createElement('span'); s.className = 'ar'; s.lang = 'ar'; s.textContent = ar; el.append(s); }
-  } catch (e) { el.remove(); }
-});
 
 // Devoirs : enregistrer une récitation au micro ; l'enregistrement est mis dans le champ « fichier » du formulaire de rendu.
 document.querySelectorAll('[data-recorder]').forEach(box => {

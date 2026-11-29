@@ -2,7 +2,7 @@
 /* Formulaire public d'inscription, en 4 étapes.
    Lien direct (site, WhatsApp, réseaux, QR code) ou affiché dans une page du site (?embed=1).
    Une demande par formation (matière) ; plusieurs parties d'une même formation = une seule demande.
-   Disponibilités jour par jour : moments (après el Fajr… soirée) et/ou heures précises. */
+   Disponibilités jour par jour : moments (tôt le matin… soirée) et/ou heures précises. */
 require_once APP . '/intake.php';
 
 $embed = (string) get('embed') === '1';
@@ -62,10 +62,9 @@ header('Content-Type: text/html; charset=utf-8');
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Inscription · <?= e(institut()) ?></title>
-<meta name="description" content="Demande d'inscription aux cours en ligne de <?= e(institut()) ?> : arabe, Coran, sciences islamiques, anglais, darija.">
-<link rel="icon" href="assets/favicon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Mulish:wght@400;600;700;800&display=swap">
+<meta name="description" content="Demande d'inscription aux cours en ligne de <?= e(institut()) ?>.">
 <link rel="stylesheet" href="assets/app.css?v=31">
+<?= brand_head() ?>
 <script src="assets/dispo.js?v=1" defer></script>
 <script src="assets/inscription.js?v=6" defer></script>
 </head>
@@ -73,7 +72,7 @@ header('Content-Type: text/html; charset=utf-8');
 <main class="wiz-wrap">
   <?php if (!$embed): ?>
   <header class="wiz-brand">
-    <img class="logo-light" src="assets/logo.png" alt="<?= e(institut()) ?>"><img class="logo-dark" src="assets/logo-mark-light.png" alt="<?= e(institut()) ?>">
+    <?= brand_logo_img('logo') ?: '<h1 class="brand-name">' . e(institut()) . '</h1>' ?>
   </header>
   <?php endif ?>
 
@@ -84,7 +83,7 @@ header('Content-Type: text/html; charset=utf-8');
     <?php if ($done['courses']): ?><p class="wiz-lead">Formation<?= count($done['courses']) > 1 ? 's' : '' ?> demandée<?= count($done['courses']) > 1 ? 's' : '' ?> : <b><?= e(implode(' · ', $done['courses'])) ?></b>.</p><?php endif ?>
     <ol class="wiz-next">
       <li><b>Nous cherchons l'enseignant(e)</b> et le créneau qui correspondent à vos disponibilités.</li>
-      <li><b>Vous recevez une proposition sur WhatsApp</b>, avec le montant du forfait, très bientôt in shaa Allah.</li>
+      <li><b>Vous recevez une proposition sur WhatsApp</b>, avec le montant du forfait, très bientôt<?= pack_phrase('insha') ?>.</li>
       <li><b>Vous confirmez par le paiement</b>, et les cours commencent en visio (Zoom ou Google Meet).</li>
     </ol>
     <div class="wiz-actions center">
@@ -150,7 +149,7 @@ header('Content-Type: text/html; charset=utf-8');
         <legend>Disponibilités</legend>
         <p class="wiz-hint" style="margin:0">Cochez chaque jour possible, puis ses moments <b>ou</b> des heures précises. Heures <b>chez vous</b> : nous faisons la conversion. Plus vous donnez de possibilités, plus vite nous trouvons un créneau.</p>
         <?= dispos_fields($old) ?>
-        <label class="f">Précisions <small class="muted">(facultatif)</small><textarea name="wish_text" maxlength="250" rows="2" placeholder="Ex. : juste après la prière du Fajr, pas pendant les vacances scolaires…"><?= e($v('wish_text')) ?></textarea></label>
+        <label class="f">Précisions <small class="muted">(facultatif)</small><textarea name="wish_text" maxlength="250" rows="2" placeholder="Ex. : plutôt tôt le matin, pas pendant les vacances scolaires…"><?= e($v('wish_text')) ?></textarea></label>
       </fieldset>
 
       <fieldset class="wiz-step" data-step="4">
