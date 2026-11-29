@@ -24,7 +24,7 @@ const PAGE_DOMAIN = [
 ];
 /** Onglets de Paramètres. null = ouvert à tous (Comptes : sa propre sécurité ; la gestion des comptes est vérifiée à part). */
 const TAB_DOMAIN = [
-    'identite' => 'parametres', 'listes' => 'parametres', 'catalogue' => 'parametres', 'tarifs' => 'parametres', 'reglages' => 'parametres', 'sources' => 'parametres', 'remuneration' => 'salaires',
+    'identite' => 'parametres', 'listes' => 'parametres', 'catalogue' => 'parametres', 'tarifs' => 'parametres', 'reglages' => 'parametres', 'modules' => 'parametres', 'sources' => 'parametres', 'remuneration' => 'salaires',
     'messages' => 'messages', 'supports' => 'supports', 'comptes' => null, 'journal' => 'journal', 'numeros' => 'eleves',
     'maj' => 'maj',
 ];
@@ -42,7 +42,7 @@ const ACT_DOMAIN = [
     'enseignantes' => ['teacher_delete', 'cand_accept', 'cand_note', 'cand_refuse', 'profreq_accept', 'profreq_refuse', 'teacher_save', 'teacher_code', 'dispo_add', 'dispo_edit', 'dispo_del'],
     'salaires' => ['payroll_close', 'payroll_reopen', 'pay_save', 'pay_apply_all'],
     'supports' => ['support_add', 'support_del'],
-    'parametres' => ['course_add', 'prices_save', 'settings_save', 'wizard_save', 'identity_logos', 'identity_colors', 'identity_region', 'lists_save', 'catalogue_apply'],
+    'parametres' => ['course_add', 'prices_save', 'settings_save', 'wizard_save', 'identity_logos', 'identity_colors', 'identity_region', 'lists_save', 'catalogue_apply', 'modules_save'],
     'messages' => ['template_save', 'pack_apply'],
     'tickets' => ['ticket_reply', 'ticket_assign'],
     'comptes' => ['admin_add', 'admin_toggle', 'admin_2fa_reset', 'admin_role'],
@@ -73,6 +73,7 @@ function admin_role(?int $adminId = null): array
 {
     $adminId ??= (int) (user()['id'] ?? 0);
     if (isset($GLOBALS['_role_cache'][$adminId])) return $GLOBALS['_role_cache'][$adminId];
+    if (!module_on('roles')) return $GLOBALS['_role_cache'][$adminId] = ['id' => 0, 'name' => 'Administrateur', 'perms' => '{}', 'p' => [], 'contacts' => 1, 'is_director' => 1];
     $r = row('SELECT r.* FROM admins a LEFT JOIN admin_roles r ON r.id = a.role_id WHERE a.id = ?', [$adminId]);
     if (!$r || !$r['id']) $r = ['id' => 0, 'name' => 'Directrice', 'perms' => '{}', 'contacts' => 1, 'is_director' => 1];
     $r['p'] = json_decode((string) $r['perms'], true) ?: [];
@@ -108,6 +109,7 @@ function page_rule(string $sub, string $tab = ''): array|null|false
 }
 function can_page(string $sub, string $tab = '', ?int $adminId = null): bool
 {
+    if (!page_module_ok($sub, $tab)) return false;   // module désactivé par l'institut : page fermée pour tous les postes
     if (is_director($adminId)) return true;
     $r = page_rule($sub, $tab);
     return $r === null || ($r !== false && can($r[0], $r[1], $adminId));
@@ -127,6 +129,7 @@ function act_domain(string $act): ?string
 }
 function can_act(string $act): bool
 {
+    if (!act_module_ok($act)) return false;
     if (in_array($act, ACT_FREE, true) || is_director()) return true;
     $d = act_domain($act);
     return $d !== null && can($d, 2);

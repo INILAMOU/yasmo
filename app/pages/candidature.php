@@ -67,7 +67,7 @@ header('Content-Type: text/html; charset=utf-8');
         <?php foreach ($by as $s => $cs): ?><div class="wiz-q"><div class="wiz-label"><?= e($s) ?></div><div class="checks"><?php foreach ($cs as $c): ?><label class="c"><input type="checkbox" name="courses[]" value="<?= $c['id'] ?>"<?= $has('courses', (string) $c['id']) ? ' checked' : '' ?>> <span><?= e($c['name']) ?></span></label><?php endforeach ?></div></div><?php endforeach ?>
         <div class="wiz-q"><div class="wiz-label">Niveaux</div><div class="checks"><?= $cb('levels', niveaux(), niveaux()) ?></div></div>
         <div class="wiz-q"><div class="wiz-label">Public</div><div class="checks"><?= $cb('audiences', publics(), publics()) ?></div></div>
-        <div class="wiz-q"><div class="wiz-label">Types de cours</div><div class="checks"><?= $cb('types', TYPES, TYPES) ?></div></div>
+        <div class="wiz-q"><div class="wiz-label">Types de cours</div><div class="checks"><?= $cb('types', types_actifs(), types_actifs()) ?></div></div>
       </fieldset>
       <fieldset class="wiz-step"><legend>Vos disponibilités <small class="muted">(heure de l'institut)</small></legend>
         <p class="wiz-hint" style="margin:0">Touchez un raccourci pour remplir la plage, ou saisissez vos heures. Une deuxième plage est possible par jour. Les jours sans plage sont ignorés.</p>

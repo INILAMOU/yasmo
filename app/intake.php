@@ -247,7 +247,7 @@ function request_from_post(): array
         'name' => (string) post('name'), 'phone' => (string) post('phone'), 'email' => (string) post('email', ''), 'parent_name' => (string) post('parent_name', ''),
         'age' => post('age', ''), 'audience' => in_array(post('audience'), publics(), true) ? post('audience') : null,
         'gender' => in_array(post('gender'), GENRES, true) ? post('gender') : null, 'level' => in_array(post('level'), niveaux(), true) ? post('level') : null,
-        'course_id' => (int) post('course_id'), 'type' => in_array(post('type'), TYPES, true) ? post('type') : 'Individuel',
+        'course_id' => (int) post('course_id'), 'type' => in_array(post('type'), types_actifs(), true) ? post('type') : 'Individuel',
         'sessions_week' => (int) post('sessions_week', 1), 'minutes' => (int) post('minutes', 60), 'days' => array_values(array_filter($days, fn($d) => $d >= 0 && $d < 7)),
         'ranges' => ranges_from_post(), 'wish_min' => post('wish') ? to_min((string) post('wish')) : (ranges_from_post() ? null : 18 * 60), 'wish_is_ref' => post('wish_tz') === 'ref', 'wish_text' => (string) post('wish_text', ''),
     ];
@@ -277,7 +277,7 @@ function request_form_fields(array $opts = []): string
       <label class="f">Genre<select name="gender">' . options_html(GENRES, null, true) . '</select></label>
       <label class="f">Formation<select name="course_id" required>' . $courses . '</select></label>
       <label class="f">Niveau<select name="level">' . options_html(niveaux()) . '</select></label>
-      <label class="f">Type de cours<select name="type">' . options_html(TYPES) . '</select></label>
+      <label class="f">Type de cours<select name="type">' . options_html(types_actifs()) . '</select></label>
       <label class="f">Séances par semaine<select name="sessions_week">' . options_html([1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5'], 2) . '</select></label>
       <label class="f">Durée d\'une séance<select name="minutes">' . options_html([30 => '30 min', 45 => '45 min', 60 => '1 h', 90 => '1 h 30', 120 => '2 h'], 60) . '</select></label>
       <label class="f">Heure souhaitée<input type="time" name="wish"></label>' . $tzChoice . '
@@ -312,7 +312,7 @@ function posted_formations(): array
         $topics = array_values(array_intersect($valid, array_map('intval', (array) ($f['topics'] ?? []))));
         if (!$topics) continue;
         $out[$sid] = ['topics' => $topics, 'level' => in_array($f['level'] ?? '', niveaux(), true) ? $f['level'] : 'Débutant',
-            'type' => in_array($f['type'] ?? '', TYPES, true) ? $f['type'] : 'Individuel',
+            'type' => in_array($f['type'] ?? '', types_actifs(), true) ? $f['type'] : 'Individuel',
             'sessions_week' => min(7, max(1, (int) ($f['sessions'] ?? 1))), 'minutes' => in_array((int) ($f['minutes'] ?? 60), [30, 45, 60, 90, 120], true) ? (int) ($f['minutes'] ?? 60) : 60];
     }
     return $out;
@@ -387,12 +387,12 @@ function formations_fields(array $old = []): string
         if (empty($bySubject[$sid])) continue;
         $h .= '<div class="subject" data-subject="' . $sid . '"><div class="subject-head"><b>' . e($s['name']) . '</b>' . (count($bySubject[$sid]) > 1 ? '<span>une ou plusieurs parties</span>' : '') . '</div><div class="chs topics">';
         foreach ($bySubject[$sid] as $c) $h .= chip_input('checkbox', "f[$sid][topics][]", (string) $c['id'], e($c['name']), in_array((string) $c['id'], array_map('strval', (array) ($fo($sid, 'topics') ?? [])), true));
-        $h .= '</div><p class="subject-hint">Cochez une partie pour choisir ensuite le niveau, la formule (individuel, binôme ou collectif) et le rythme.</p>'
+        $h .= '</div><p class="subject-hint">Cochez une partie pour choisir ensuite le niveau, la formule' . (module_on('groupes') ? ' (individuel, binôme ou collectif)' : '') . ' et le rythme.</p>'
             . '<div class="subject-opts"><div class="wiz-q"><div class="wiz-label">Niveau</div><div class="chs three compact">';
         foreach (niveaux() as $n) $h .= chip_input('radio', "f[$sid][level]", $n, $n, ($fo($sid, 'level') ?? 'Débutant') === $n);
         $h .= '</div></div><div class="wiz-q"><div class="wiz-label">Formule</div><div class="chs three">';
         $desc = ['Individuel' => ['Seul(e) avec l\'enseignant(e)', 'price_ind'], 'Binôme' => ['À deux', 'price_bin'], 'Collectif' => ["Petit groupe, jusqu'à $maxCol", 'price_col']];
-        foreach (TYPES as $t) $h .= chip_input('radio', "f[$sid][type]", $t, '<b>' . $t . '</b><small>' . e($desc[$t][0]) . '</small>' . ($showPrices ? '<em>' . money_short($s[$desc[$t][1]]) . ' / h</em>' : ''), ($fo($sid, 'type') ?? 'Individuel') === $t);
+        foreach (types_actifs() as $t) $h .= chip_input('radio', "f[$sid][type]", $t, '<b>' . $t . '</b><small>' . e($desc[$t][0]) . '</small>' . ($showPrices ? '<em>' . money_short($s[$desc[$t][1]]) . ' / h</em>' : ''), ($fo($sid, 'type') ?? 'Individuel') === $t);
         $h .= '</div></div><div class="wiz-row even"><div class="wiz-q"><div class="wiz-label">Séances par semaine</div><div class="chs five compact">';
         foreach ([1, 2, 3, 4, 5] as $n) $h .= chip_input('radio', "f[$sid][sessions]", (string) $n, (string) $n, (int) ($fo($sid, 'sessions') ?? 2) === $n);
         $h .= '</div></div><div class="wiz-q"><div class="wiz-label">Durée d\'une séance</div><div class="chs five compact">';

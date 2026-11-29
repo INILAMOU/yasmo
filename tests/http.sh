@@ -165,6 +165,12 @@ SPC=$(curl -s -b $J "$B?p=prof/supports" | grep -o 'name="course_id" required><o
 post "?p=prof/supports" --data-urlencode act=support_add --data-urlencode scope=proposition --data-urlencode course_id=$SPC --data-urlencode title="Fiche des voyelles" --data-urlencode url="https://exemple.org/voyelles" --data-urlencode rights=1 > /dev/null
 TSID=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";$t=(int)val("SELECT teacher_id FROM sessions WHERE status=? ORDER BY id LIMIT 1",["Prévue"]);$s=(int)val("SELECT id FROM sessions WHERE teacher_id=? AND status=? ORDER BY date LIMIT 1",[$t,"Prévue"]);q("UPDATE sessions SET date=? WHERE id=?",[add_days(today(),-1),$s]);echo $s;')
 curl -s -b $J "$B?p=prof" | grep -q 'data-open="fait' && echo "  ✓ enseignante : bouton « Faite… » avec rapport" || echo "  · (pas de séance passée chez cette enseignante)"
+setmod() { php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";set_setting("module_'"$1"'","'"$2"'");'; }
+H=$(curl -s -b $J "$B?p=prof"); grep -q "prof%2Ftickets" <<<"$H" && grep -q "prof%2Fheures" <<<"$H" && echo "  ✓ espace enseignante : Mes tickets et Mes heures présents" || { echo "  ✗ menu enseignante"; FAIL=1; }
+setmod tickets 0; setmod salaires 0
+H=$(curl -s -b $J "$B?p=prof"); ! grep -q "prof%2Ftickets" <<<"$H" && ! grep -q "prof%2Fheures" <<<"$H" && echo "  ✓ tickets et salaires coupés : menu enseignante sans Tickets ni Heures" || { echo "  ✗ menu enseignante après coupure"; FAIL=1; }
+for pg in tickets heures; do R=$(curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=prof/$pg"); [[ $R == 302 ]] && echo "  ✓ page prof/$pg : renvoi à l'accueil (adresse tapée à la main)" || { echo "  ✗ prof/$pg ($R)"; FAIL=1; }; done
+setmod tickets 1; setmod salaires 1
 post "?p=prof" --data-urlencode act=sess_status --data-urlencode id=$TSID --data-urlencode status=Faite --data-urlencode actual_min=40 --data-urlencode content= > /dev/null
 ST1=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";echo val("SELECT status FROM sessions WHERE id=?",['$TSID']);')
 post "?p=prof" --data-urlencode act=sess_status --data-urlencode id=$TSID --data-urlencode status=Faite --data-urlencode actual_min=40 --data-urlencode "content=Lettres alif à tha" --data-urlencode progress=Acquis > /dev/null
@@ -355,6 +361,20 @@ PHP
 php $T/rs.php
 H=$(curl -s -b $J -c $J "$B?p=admin/demandes&q=Zulfa")
 grep -q "Zulfa Unique" <<<"$H" && ! grep -q "Autre Personne" <<<"$H" && echo "  ✓ la recherche par nom ne ramène pas les demandes dont seule la formation correspond" || { echo "  ✗ recherche par nom"; FAIL=1; }
+echo "Modules"
+check "?p=admin/parametres&t=modules" "onglet Modules" "Salaires des"
+H=$(curl -s -b $J "$B?p=admin"); grep -q "p=admin%2Fgroupes" <<<"$H" && grep -q "p=admin%2Ftickets" <<<"$H" && grep -q "p=admin%2Fsalaires" <<<"$H" && echo "  ✓ modules actifs : menus Groupes, Tickets et Salaires présents" || { echo "  ✗ menus des modules"; FAIL=1; }
+post "?p=admin/parametres&t=modules" --data-urlencode act=modules_save --data-urlencode "mod[essais]=1" --data-urlencode "mod[salaires]=1" --data-urlencode "mod[roles]=1" > /dev/null
+grep -q "Modules enregistrés" "$T/last.html" && echo "  ✓ modules enregistrés (groupes et tickets coupés)" || { echo "  ✗ enregistrement des modules"; grep -o 'flash bad[^<]*<' "$T/last.html"; FAIL=1; }
+H=$(curl -s -b $J "$B?p=admin"); ! grep -q "p=admin%2Fgroupes" <<<"$H" && ! grep -q "p=admin%2Ftickets" <<<"$H" && grep -q "p=admin%2Fsalaires" <<<"$H" && echo "  ✓ groupes et tickets coupés : menus disparus, Salaires reste" || { echo "  ✗ menus après coupure"; FAIL=1; }
+for pg in groupes tickets; do R=$(curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=admin/$pg"); [[ $R == 403 ]] && echo "  ✓ page $pg fermée même à la Directrice (adresse tapée à la main)" || { echo "  ✗ page $pg encore ouverte ($R)"; FAIL=1; }; done
+H=$(curl -s "$B?p=inscription"); ! grep -q "Binôme" <<<"$H" && ! grep -q "Collectif" <<<"$H" && grep -q "Individuel" <<<"$H" && echo "  ✓ formulaire en ligne : seulement « Individuel »" || { echo "  ✗ formulaire sans groupes"; FAIL=1; }
+H=$(curl -s -b $J "$B?p=admin/parametres&t=reglages"); ! grep -q 'name="max_binome"' <<<"$H" && echo "  ✓ réglages : plus de taille de groupe" || { echo "  ✗ réglages sans groupes"; FAIL=1; }
+H=$(curl -s -b $J "$B?p=admin/parametres&t=tarifs"); grep -q 'name="price\[[0-9]*\]\[bin\]"' <<<"$H" && grep -q "<td class=\"r\" hidden>" <<<"$H" && echo "  ✓ tarifs : colonnes binôme et collectif cachées mais conservées" || { echo "  ✗ tarifs sans groupes"; FAIL=1; }
+H=$(curl -s -b $J "$B?p=admin/parametres&t=messages"); ! grep -q "Pas de groupe" <<<"$H" && echo "  ✓ messages : modèles de groupe cachés" || { echo "  ✗ messages de groupe"; FAIL=1; }
+post "?p=admin/parametres&t=modules" --data-urlencode act=modules_save --data-urlencode "mod[groupes]=1" --data-urlencode "mod[essais]=1" --data-urlencode "mod[salaires]=1" --data-urlencode "mod[tickets]=1" --data-urlencode "mod[roles]=1" > /dev/null
+H=$(curl -s -b $J "$B?p=admin"); grep -q "p=admin%2Fgroupes" <<<"$H" && grep -q "p=admin%2Ftickets" <<<"$H" && echo "  ✓ modules réactivés : tout revient" || { echo "  ✗ réactivation"; FAIL=1; }
+H=$(curl -s "$B?p=inscription"); grep -q "Binôme" <<<"$H" && echo "  ✓ formulaire en ligne : binôme et collectif de retour" || { echo "  ✗ formulaire après réactivation"; FAIL=1; }
 echo "Page expirée"
 rm -f $J; R=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -d "act=x&_csrf=faux" "$B?p=famille/renouveler"); [[ $R == 302* && $R == *login* ]] && echo "  ✓ jeton faux sans session : renvoi vers la connexion" || { echo "  ✗ jeton faux sans session ($R)"; FAIL=1; }
 post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencode email=admin@test.fr --data-urlencode password=motdepasse123 > /dev/null

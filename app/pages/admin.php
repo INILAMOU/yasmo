@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!can_act($act)) {   // droits du poste : vérifiés côté serveur, quel que soit le bouton affiché
         audit('acces_refuse', $act . ' · ' . admin_role()['name']);
         if ($act === 'msg_track') { http_response_code(403); exit; }
-        flash('Votre poste (' . admin_role()['name'] . ') ne permet pas cette action. Demandez à la Directrice si vous en avez besoin.', 'bad');
+        flash(act_module_ok($act) ? 'Votre poste (' . admin_role()['name'] . ') ne permet pas cette action. Demandez à la Directrice si vous en avez besoin.' : 'Cette fonction est désactivée pour votre institut (Paramètres → Modules).', 'bad');
         redirect($back);
     }
     if (in_array($act, SENSITIVE_ACTS, true)) require_recent_auth();
@@ -606,7 +606,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_POST['site_web'] = $sw;
                 }
                 foreach (['indicatif_defaut', 'indicatif_enseignants'] as $k) if (isset($_POST[$k]) && !preg_match('/^\+\d{1,4}$/', (string) post($k))) throw new RuntimeException('Indicatif invalide : écrivez par exemple +33 ou +1.');
-                if (isset($_POST['form_options'])) { $_POST['afficher_tarifs'] = post('afficher_tarifs') ? '1' : '0'; $_POST['essai_actif'] = post('essai_actif') ? '1' : '0'; $_POST['essai_formulaire'] = post('essai_formulaire') ? '1' : '0'; $_POST['notifications'] = post('notifications') ? '1' : '0';
+                if (isset($_POST['form_options'])) { $_POST['afficher_tarifs'] = post('afficher_tarifs') ? '1' : '0'; if (module_on('essais')) { $_POST['essai_actif'] = post('essai_actif') ? '1' : '0'; $_POST['essai_formulaire'] = post('essai_formulaire') ? '1' : '0'; } $_POST['notifications'] = post('notifications') ? '1' : '0';
                 if (isset($_POST['garde_creneau_fin'])) $_POST['garde_creneau_fin'] = (string) min(120, max(0, (int) post('garde_creneau_fin')));
                 if (isset($_POST['rappel_minutes'])) $_POST['rappel_minutes'] = (string) min(120, max(0, (int) post('rappel_minutes'))); $_POST['rapports_famille'] = post('rapports_famille') ? '1' : '0'; }
                 if (isset($_POST['duree_essai'])) $_POST['duree_essai'] = (string) min(120, max(15, (int) post('duree_essai')));
@@ -628,7 +628,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (strlen((string) ($_POST['password'] ?? '')) < 10) throw new RuntimeException('Le mot de passe doit faire au moins 10 caractères.');
                 if (!filter_var(post('email'), FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Adresse e-mail invalide.');
                 if (val('SELECT COUNT(*) FROM admins WHERE email = ?', [mb_strtolower((string) post('email'))])) throw new RuntimeException('Un compte existe déjà avec cet e-mail.');
-                $newRole = row('SELECT * FROM admin_roles WHERE id = ?', [(int) post('role_id')]);
+                $newRole = module_on('roles') ? row('SELECT * FROM admin_roles WHERE id = ?', [(int) post('role_id')]) : row('SELECT * FROM admin_roles WHERE is_director = 1 ORDER BY id LIMIT 1');
                 if (!$newRole) throw new RuntimeException('Choisissez le poste de la personne.');
                 if ((int) $newRole['is_director'] && !is_director()) throw new RuntimeException('Seule une Directrice peut créer une autre Directrice.');
                 insert('admins', ['email' => mb_strtolower((string) post('email')), 'name' => post('name'), 'password_hash' => password_hash((string) $_POST['password'], PASSWORD_DEFAULT), 'active' => 1, 'role_id' => (int) $newRole['id'], 'created_at' => now_utc()]);
@@ -776,15 +776,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         foreach ((array) ($_POST['price'] ?? []) as $sid => $pr) update('subjects', (int) $sid, ['price_ind' => num($pr['ind'] ?? 0), 'price_bin' => num($pr['bin'] ?? 0), 'price_col' => num($pr['col'] ?? 0)]);
                         break;
                     case 4:
-                        foreach (['max_binome', 'max_collectif'] as $k) if ((int) post($k) < 2) throw new RuntimeException('Un groupe compte au moins 2 élèves.');
+                        if (module_on('groupes')) foreach (['max_binome', 'max_collectif'] as $k) if ((int) post($k) < 2) throw new RuntimeException('Un groupe compte au moins 2 élèves.');
                         set_setting('frais_inscription', (string) max(0, num(post('frais_inscription'))));
                         set_setting('semaines_forfait', (string) max(1, (int) post('semaines_forfait')));
                         set_setting('seuil_renouvellement', (string) max(0, num(post('seuil_renouvellement'))));
-                        foreach (['max_binome', 'max_collectif'] as $k) set_setting($k, (string) (int) post($k));
+                        if (module_on('groupes')) foreach (['max_binome', 'max_collectif'] as $k) set_setting($k, (string) (int) post($k));
                         if (isset(TERMES_ENSEIGNANT[(string) post('terme_enseignant')])) set_setting('terme_enseignant', (string) post('terme_enseignant'));
-                        set_setting('essai_actif', post('essai_actif') ? '1' : '0');
-                        set_setting('duree_essai', (string) min(120, max(15, (int) post('duree_essai'))));
-                        set_setting('prix_essai', (string) max(0, num(post('prix_essai'))));
+                        if (module_on('essais')) {
+                            set_setting('essai_actif', post('essai_actif') ? '1' : '0');
+                            set_setting('duree_essai', (string) min(120, max(15, (int) post('duree_essai'))));
+                            set_setting('prix_essai', (string) max(0, num(post('prix_essai'))));
+                        }
                         break;
                     case 5:
                         $lines = array_values(array_unique(array_filter(array_map(fn($x) => mb_substr(trim($x), 0, 40), preg_split('/\R/', (string) ($_POST['moyens_paiement'] ?? ''))), fn($x) => $x !== '')));
@@ -800,9 +802,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         });
                         break;
                     case 6:
+                        if (!module_on('salaires')) break;
                         set_setting('devise_salaires', $lim('devise_salaires', 8) ?: devise_eleves());
                         set_setting('mode_remuneration', post('mode_remuneration') === 'eleve' ? 'eleve' : 'seance');
-                        foreach (PAY_KEYS + ['Essai' => 'remu_essai'] as $k) set_setting($k, post($k) === '' || post($k) === null ? '' : (string) max(0, num(post($k))));
+                        foreach (PAY_KEYS + (module_on('essais') ? ['Essai' => 'remu_essai'] : []) as $k) set_setting($k, post($k) === '' || post($k) === null ? '' : (string) max(0, num(post($k))));
                         break;
                 }
                 $cur = (string) setting('config_etape', 'fini');
@@ -810,6 +813,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 audit('configuration', "étape $st");
                 if ($st >= 6) { flash('Configuration terminée. Ajoutez maintenant vos enseignants, ou importez-les avec vos élèves.'); redirect(url('admin')); }
                 redirect(url('admin/configuration', ['e' => $st + 1]));
+            case 'modules_save':
+                foreach (MODULES as $mk => $_) set_setting('module_' . $mk, !empty($_POST['mod'][$mk]) ? '1' : '0');
+                rights_reset_cache();
+                audit('modules', json_encode(modules_state()));
+                flash('Modules enregistrés.');
+                break;
             case 'lists_save':
                 if (isset(TERMES_ENSEIGNANT[(string) post('terme_enseignant')])) set_setting('terme_enseignant', (string) post('terme_enseignant'));
                 $tl = [];
@@ -916,7 +925,7 @@ function save_teacher(?int $id): int
         else [$id] = insert_coded('teachers', 'ENS', $data + ['created_at' => now_utc()]);
         q('DELETE FROM teacher_courses WHERE teacher_id = ?', [$id]);
         foreach (array_unique($courseIds) as $c) insert('teacher_courses', ['teacher_id' => $id, 'course_id' => $c]);
-        if (can('salaires', 2)) {   // les taux appartiennent à la rubrique Salaires
+        if (can('salaires', 2) && module_on('salaires')) {   // les taux appartiennent à la rubrique Salaires
             q('DELETE FROM teacher_rates WHERE teacher_id = ?', [$id]);
             foreach ((array) ($_POST['rate'] ?? []) as $sid => $byType) foreach ((array) $byType as $type => $v)
                 if ($v !== '' && in_array($type, TYPES, true)) insert('teacher_rates', ['teacher_id' => $id, 'subject_id' => (int) $sid, 'type' => $type, 'rate' => num($v)]);

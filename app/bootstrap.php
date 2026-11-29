@@ -5,7 +5,7 @@ define('ROOT', dirname(__DIR__));
 define('APP', ROOT . '/app');
 define('STORAGE', getenv('YASMO_STORAGE') ?: ROOT . '/storage');
 const PRODUCT_NAME = 'Yasmo';        // le logiciel ; le nom de l'institut est un réglage (institut())
-const APP_VERSION = '2026.11.29.1';   // numéro de version du produit, augmenté à chaque livraison
+const APP_VERSION = '2026.11.29.2';   // numéro de version du produit, augmenté à chaque livraison
 date_default_timezone_set('UTC');   // remplacé par le fuseau de l'institut dès que la base est lisible (apply_timezone)
 mb_internal_encoding('UTF-8');
 
@@ -284,6 +284,7 @@ require APP . '/templates/messages.php';
 require APP . '/templates/catalogues.php';
 require APP . '/i18n.php';
 require APP . '/lists.php';
+require APP . '/modules.php';
 require APP . '/region.php';
 require APP . '/brand.php';
 require APP . '/pointage.php';

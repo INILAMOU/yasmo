@@ -326,7 +326,7 @@ function support_form(array $hidden, bool $groupChoice = false): string
         . '<label class="f">Fichier (10 Mo max.)<input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.mp3,.m4a,.ogg,.wav,.doc,.docx,.pptx"></label>'
         . '<label class="f">ou lien (Google Drive, YouTube…)<input name="url" type="url" placeholder="https://…"></label>'
         . '<label class="f wide">Note (facultatif)<input name="note" maxlength="500" placeholder="Ex. : pages 4 à 9, à revoir avant le prochain cours"></label>'
-        . ($groupChoice ? '<label class="c wide"><input type="checkbox" name="for_group" value="1"> Pour tout le groupe</label>' : '')
+        . ($groupChoice && module_on('groupes') ? '<label class="c wide"><input type="checkbox" name="for_group" value="1"> Pour tout le groupe</label>' : '')
         . '<div class="wide"><button class="btn primary">Ajouter le support</button></div></form>';
 }
 

@@ -36,11 +36,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = (int) post('id');
         switch (post('act')) {
             case 'ticket_new':
+                if (!module_on('tickets')) throw new RuntimeException('Les tickets ne sont pas activés.');
                 ticket_daily_check('enseignant', $tid, true, !empty($_FILES['file']['name']));
                 $tkid = ticket_create('enseignant', $tid, $_POST, save_upload('file'));
                 flash('Ticket envoyé : l\'administration vous répond ici. Vous serez prévenue par notification.');
                 redirect(url('prof/tickets', ['id' => $tkid]));
             case 'ticket_reply':
+                if (!module_on('tickets')) throw new RuntimeException('Les tickets ne sont pas activés.');
                 ticket_daily_check('enseignant', $tid, false, !empty($_FILES['file']['name']));
                 ticket_requester_reply((int) post('id'), 'enseignant', $tid, (string) post('body'), save_upload('file'));
                 flash('Message envoyé.');
@@ -143,9 +145,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $late = (int) val('SELECT COUNT(*) FROM sessions WHERE teacher_id = ? AND status = ? AND date <= ?', [$tid, ST_PREVUE, today()])
-    + (int) val('SELECT COUNT(*) FROM trials WHERE teacher_id = ? AND status = ? AND date <= ?', [$tid, ST_PREVUE, today()]);
+    + (module_on('essais') ? (int) val('SELECT COUNT(*) FROM trials WHERE teacher_id = ? AND status = ? AND date <= ?', [$tid, ST_PREVUE, today()]) : 0);
 $toCorrect = (int) val('SELECT COUNT(*) FROM homework_submissions hs JOIN homework h ON h.id = hs.homework_id WHERE h.teacher_id = ? AND hs.status = ?', [$tid, HW_RENDU]);
 $nav = [['prof', 'Ma semaine', $late], ['prof/calendrier', 'Mon calendrier', 0], ['prof/pointees', 'Mes séances pointées', 0], ['prof/eleves', 'Mes élèves', 0], ['prof/devoirs', 'Devoirs', $toCorrect], ['prof/supports', 'Supports de cours', 0], ['prof/disponibilites', 'Mes disponibilités', 0], ['prof/absences', 'Mes absences', 0], ['prof/heures', 'Mes heures', 0], ['prof/profil', 'Mon profil', 0], ['prof/tickets', 'Mes tickets', requester_tickets_waiting('enseignant', $tid)]];
+$nav = array_values(array_filter($nav, fn($n) => ($n[0] !== 'prof/tickets' || module_on('tickets')) && ($n[0] !== 'prof/heures' || module_on('salaires'))));
 $me = row('SELECT * FROM teachers WHERE id = ?', [$tid]);
 $current = $sub === 'semaine' ? 'prof' : 'prof/' . $sub;
 
@@ -276,7 +279,7 @@ function profile_panels_html(int $tid, array $t): string
     $h .= '<form method="post">' . csrf_field() . '<input type="hidden" name="act" value="profile_request">';
     foreach ($by as $sn => $cs) $h .= '<div style="margin-top:6px"><b class="small">' . e($sn) . '</b><div class="checks">' . implode('', array_map(fn($c) => '<label class="c"><input type="checkbox" name="courses[]" value="' . $c['id'] . '"' . (in_array((int) $c['id'], array_map('intval', $want['courses'] ?? []), true) ? ' checked' : '') . '> ' . e($c['name']) . '</label>', $cs)) . '</div></div>';
     $h .= '<div class="grid2" style="margin-top:10px"><div><div class="eyebrow">Niveaux</div><div class="checks">' . $cb('levels', niveaux(), $want['levels'] ?? []) . '</div></div><div><div class="eyebrow">Public</div><div class="checks">' . $cb('audiences', publics(), $want['audiences'] ?? []) . '</div></div>'
-        . '<div><div class="eyebrow">Types de cours</div><div class="checks">' . $cb('types', TYPES, $want['types'] ?? []) . '</div></div><div><div class="eyebrow">Élèves max</div><b>' . (int) $t['max_students'] . '</b> <span class="muted small">(réglé par l\'institut)</span></div></div>'
+        . '<div><div class="eyebrow">Types de cours</div><div class="checks">' . $cb('types', types_actifs(), $want['types'] ?? []) . types_keep_hidden('types', $want['types'] ?? []) . '</div></div><div><div class="eyebrow">Élèves max</div><b>' . (int) $t['max_students'] . '</b> <span class="muted small">(réglé par l\'institut)</span></div></div>'
         . '<div style="margin-top:10px"><button class="btn">' . ($pend ? 'Mettre à jour ma demande' : 'Envoyer la demande de modification') . '</button></div></form></div>';
     return $h;
 }
@@ -302,6 +305,7 @@ ob_start();
 echo onboarding_html('enseignant', $sub === 'semaine');
 switch ($sub) {
     case 'tickets':
+        if (!module_on('tickets')) redirect(url('prof'));
         echo requester_tickets_page('enseignant', $tid, 'prof/tickets');
         break;
     case 'profil':
@@ -344,7 +348,7 @@ switch ($sub) {
             . '<label class="f wide">Élève<select name="enrollment_id" required><option value="">— choisir —</option>';
         foreach ($mine as $m) echo '<option value="' . $m['id'] . '"' . ((int) get('e') === (int) $m['id'] ? ' selected' : '') . '>' . e($m['sn'] . ' · ' . $m['cn'] . ($m['group_id'] ? ' (groupe)' : '')) . '</option>';
         echo '</select></label>'
-            . '<label class="c wide"><input type="checkbox" name="for_group" value="1"> Pour tout le groupe (si l\'élève est en binôme ou en groupe)</label>'
+            . (module_on('groupes') ? '<label class="c wide"><input type="checkbox" name="for_group" value="1"> Pour tout le groupe (si l\'élève est en binôme ou en groupe)</label>' : '')
             . '<label class="f wide">Titre<input name="title" required maxlength="255" placeholder="Ex. : Réviser la sourate Al-Fil (versets 1 à 3)"></label>'
             . '<label class="f wide">Consigne <span class="muted small">(facultatif)</span><textarea name="instructions" rows="3" placeholder="Ce qu\'il faut faire, comment le rendre…"></textarea></label>'
             . '<label class="f">À rendre pour le <span class="muted small">(vide = prochain cours)</span><input type="date" name="due_date" min="' . today() . '"></label>'
@@ -409,7 +413,7 @@ switch ($sub) {
         $qs = trim((string) get('q', ''));
         if ($qs !== '') $rs = filter_by_student(rows("$base AND s.status IN (?, ?, ?) ORDER BY s.date DESC, s.start_min DESC, st.name LIMIT 2000", [$tid, ST_FAITE, ST_ABSENT, ST_JUSTIF]), $qs);
         else $rs = rows("$base AND s.status IN (?, ?, ?) AND s.date LIKE ? ORDER BY s.date DESC, s.start_min DESC, st.name", [$tid, ST_FAITE, ST_ABSENT, ST_JUSTIF, "$m-%"]);
-        $trs = rows('SELECT * FROM trials WHERE teacher_id = ? AND status IN (?, ?)' . ($qs !== '' ? '' : ' AND date LIKE ?') . ' ORDER BY date DESC, start_min DESC LIMIT 500', $qs !== '' ? [$tid, ST_FAITE, TR_ABSENT] : [$tid, ST_FAITE, TR_ABSENT, "$m-%"]);
+        $trs = module_on('essais') ? rows('SELECT * FROM trials WHERE teacher_id = ? AND status IN (?, ?)' . ($qs !== '' ? '' : ' AND date LIKE ?') . ' ORDER BY date DESC, start_min DESC LIMIT 500', $qs !== '' ? [$tid, ST_FAITE, TR_ABSENT] : [$tid, ST_FAITE, TR_ABSENT, "$m-%"]) : [];
         if ($qs !== '') $trs = array_values(array_filter($trs, fn($x) => str_contains(norm((string) $x['name']), norm($qs))));
         $nF = count(array_filter($rs, fn($x) => $x['status'] === ST_FAITE));
         $nMiss = count(array_filter($rs, fn($x) => $x['status'] === ST_FAITE && !trim((string) $x['report_content'])));
@@ -422,6 +426,7 @@ switch ($sub) {
         echo '</tbody></table></div></div>';
         break;
     case 'heures':
+        if (!module_on('salaires')) redirect(url('prof'));
         $m = get('m', substr(today(), 0, 7));
         $pr = payroll($m, $tid);
         $months = array_column(rows('SELECT DISTINCT substr(date,1,7) m FROM sessions WHERE teacher_id = ? ORDER BY m DESC LIMIT 12', [$tid]), 'm') ?: [$m];
@@ -456,7 +461,7 @@ switch ($sub) {
         $qs = trim((string) get('q', ''));
         if ($qs !== '') { $toMark = filter_by_student($toMark, $qs); $up = filter_by_student($up, $qs); }
         if (!val('SELECT 1 FROM teachers WHERE id = ? AND (zoom_link IS NOT NULL OR meet_link IS NOT NULL)', [$tid])) echo '<div class="flash info">Ajoutez votre lien Zoom ou Google Meet dans <a href="' . url('prof/profil') . '#salle">Mon profil</a> : vos élèves le retrouveront dans leur espace.</div>';
-        echo head_block('Ma semaine', "Pointez chaque séance après le cours. Absence justifiée : la séance est reportée en fin de forfait, sans paiement. Absence non justifiée : l'heure est décomptée et payée. " . ucfirst(heure_ref()) . ".", ' <a class="btn small ghost" href="' . url('prof/tickets') . '#nouveau">Signaler un problème</a>');
+        echo head_block('Ma semaine', "Pointez chaque séance après le cours. Absence justifiée : la séance est reportée en fin de forfait, sans paiement. Absence non justifiée : l'heure est décomptée et payée. " . ucfirst(heure_ref()) . ".", module_on('tickets') ? ' <a class="btn small ghost" href="' . url('prof/tickets') . '#nouveau">Signaler un problème</a>' : '');
         // cours à pourvoir : l'institut propose un cours hors de ses disponibilités
         foreach (teacher_open_offers($tid) as $of) {
             $d = offer_detail($of);
@@ -470,10 +475,10 @@ switch ($sub) {
         echo $toMark ? '<div class="tbl-wrap"><table class="stack"><tbody>' . session_rows_html($toMark) . '</tbody></table></div>' : '<p class="muted" style="margin:0">Toutes vos séances passées sont pointées.</p>';
         $recentDone = rows("$base AND s.status IN (?, ?, ?) AND s.date <= ? AND s.date >= ? ORDER BY s.date DESC, s.start_min DESC, st.name", [$tid, ST_FAITE, ST_ABSENT, ST_JUSTIF, today(), add_days(today(), -AMEND_DAYS)]);
         if ($qs !== '') $recentDone = filter_by_student($recentDone, $qs);
-        $recentTr = rows('SELECT * FROM trials WHERE teacher_id = ? AND status IN (?, ?) AND date <= ? AND date >= ? ORDER BY date DESC, start_min DESC', [$tid, ST_FAITE, TR_ABSENT, today(), add_days(today(), -AMEND_DAYS)]);
+        $recentTr = module_on('essais') ? rows('SELECT * FROM trials WHERE teacher_id = ? AND status IN (?, ?) AND date <= ? AND date >= ? ORDER BY date DESC, start_min DESC', [$tid, ST_FAITE, TR_ABSENT, today(), add_days(today(), -AMEND_DAYS)]) : [];
         if ($qs !== '') $recentTr = array_values(array_filter($recentTr, fn($x) => str_contains(norm((string) $x['name']), norm($qs))));
         if ($recentDone || $recentTr) echo '</div><div class="panel"><h3>Pointées récemment</h3><p class="muted small" style="margin:0 0 8px">Les ' . AMEND_DAYS . ' derniers jours : « Modifier » permet de corriger le rapport, la durée ou le statut. <a href="' . url('prof/pointees') . '">Toutes mes séances pointées</a></p><div class="tbl-wrap"><table class="stack"><tbody>' . session_rows_html($recentDone) . implode('', array_map('trial_done_row', $recentTr)) . '</tbody></table></div>';
-        $trials = rows('SELECT * FROM trials WHERE teacher_id = ? AND status = ? AND date <= ? ORDER BY date, start_min', [$tid, ST_PREVUE, add_days($w, 13)]);
+        $trials = module_on('essais') ? rows('SELECT * FROM trials WHERE teacher_id = ? AND status = ? AND date <= ? ORDER BY date, start_min', [$tid, ST_PREVUE, add_days($w, 13)]) : [];
         if ($trials) {
             echo '</div><div class="panel"><h3>Séances d\'essai (' . trial_minutes() . ' min)</h3><p class="muted small" style="margin:0 0 8px">Un premier contact avant l\'inscription. Après la séance, pointez-la et laissez un mot pour l\'institut (niveau, attentes de l\'élève…).</p><div class="tbl-wrap"><table class="stack"><tbody>';
             $markForm = fn($t) => '<form method="post" class="row right">' . csrf_field() . '<input type="hidden" name="act" value="trial_status"><input type="hidden" name="id" value="' . $t['id'] . '"><input name="notes" maxlength="500" placeholder="Votre retour (niveau, attentes…)" aria-label="Votre retour" style="min-width:200px"><button class="btn small primary" name="status" value="' . ST_FAITE . '">Faite</button><button class="btn small" name="status" value="' . e(TR_ABSENT) . '">Élève absent</button></form>';

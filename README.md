@@ -8,8 +8,12 @@ vocabulaire, messages) dans **Paramètres → Identité** ; la marque Yasmo n'ap
 
 ## État
 
-Phase 1 de la feuille de route : base nettoyée, une seule installation par base. Prochaines phases : modules activables (2),
-une base par institut (4), français / anglais (3). Voir `docs/`.
+Phase 2 de la feuille de route : modules activables. Chaque institut active ou coupe lui-même, dans **Paramètres → Modules**,
+les groupes (binôme et collectif, actif par défaut), les séances d'essai, les salaires, les tickets et les postes et droits.
+Un module coupé disparaît des menus, des formulaires et des messages, et le serveur refuse l'accès même par une adresse tapée
+à la main ; les données saisies ne sont jamais effacées. Tout passe par `app/modules.php` (`module_on()`).
+Deux fonctions reportées à plus tard sont coupées par les drapeaux `PLUS_TARD_HORS_DISPO` et `PLUS_TARD_REPRISE_RETRO`.
+Prochaines phases : une base par institut (4), français / anglais (3). Voir `docs/`.
 
 ## Installer (installation unique)
 

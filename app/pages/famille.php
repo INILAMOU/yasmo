@@ -60,11 +60,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         switch (post('act')) {
             case 'ticket_new':
+                if (!module_on('tickets')) throw new RuntimeException('Les tickets ne sont pas activés.');
                 ticket_daily_check('famille', $fid, true, !empty($_FILES['file']['name']));
                 $tkid = ticket_create('famille', $fid, $_POST, save_upload('file'));
                 flash('Ticket envoyé : nous vous répondons ici. Vous serez prévenu par notification.');
                 redirect(url('famille/tickets', ['id' => $tkid]));
             case 'ticket_reply':
+                if (!module_on('tickets')) throw new RuntimeException('Les tickets ne sont pas activés.');
                 ticket_daily_check('famille', $fid, false, !empty($_FILES['file']['name']));
                 ticket_requester_reply((int) post('id'), 'famille', $fid, (string) post('body'), save_upload('file'));
                 flash('Message envoyé.');
@@ -173,6 +175,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $hwTodo = (int) val("SELECT COUNT(*) FROM homework_submissions hs JOIN students st ON st.id = hs.student_id WHERE st.family_id = ? AND hs.status = ?", [$fid, HW_AFAIRE]);
 $nav = [['famille', 'Mon espace', 0], ['famille/devoirs', 'Devoirs', $hwTodo], ['famille/supports', 'Supports', 0], ['famille/seances', 'Séances', 0], ['famille/paiements', 'Paiements', 0], ['famille/inscrire', 'Nouvelle inscription', 0], ['famille/tickets', 'Mes tickets', requester_tickets_waiting('famille', $fid)]];
+$nav = array_values(array_filter($nav, fn($n) => ($n[0] !== 'famille/tickets' || module_on('tickets'))));
 $current = $sub === 'accueil' ? 'famille' : 'famille/' . $sub;
 $hello = explode(' ', trim((string) ($fam['parent_name'] ?: ($members[0]['name'] ?? ''))))[0];
 
@@ -180,6 +183,7 @@ ob_start();
 echo onboarding_html('famille', $sub === '' || $sub === 'accueil');
 switch ($sub) {
     case 'tickets':
+        if (!module_on('tickets')) redirect(url('famille'));
         echo requester_tickets_page('famille', $fid, 'famille/tickets');
         break;
     case 'renouveler':
@@ -257,7 +261,7 @@ switch ($sub) {
         $zl = [];
         foreach ($se as $s) {
             $link = $s['status'] === ST_PREVUE && $s['date'] >= today() ? ($zl[$s['eid']] ??= zoom_link_for((int) $s['eid'])) : '';
-            echo '<tr><td>' . fd($s['date']) . '</td><td class="num">' . hm((int) $s['start_min']) . ($s['status'] === ST_FAITE && $s['actual_min'] !== null && (int) $s['actual_min'] !== (int) $s['minutes'] ? '<br><span class="muted small">' . (int) $s['actual_min'] . ' min</span>' : '') . '</td><td>' . e($s['name']) . '</td><td>' . e($s['sub']) . ' · ' . e($s['tn']) . '</td><td>' . pill($s['status']) . report_link_note($s) . '</td><td class="r">' . zoom_button($link, 'Zoom', 'btn small ghost') . justify_button($s, $pendingJ) . ' <a class="btn small ghost" href="' . url('famille/tickets', ['seance' => $s['id']]) . '#nouveau" title="Signaler un problème sur cette séance">Signaler</a></td></tr>';
+            echo '<tr><td>' . fd($s['date']) . '</td><td class="num">' . hm((int) $s['start_min']) . ($s['status'] === ST_FAITE && $s['actual_min'] !== null && (int) $s['actual_min'] !== (int) $s['minutes'] ? '<br><span class="muted small">' . (int) $s['actual_min'] . ' min</span>' : '') . '</td><td>' . e($s['name']) . '</td><td>' . e($s['sub']) . ' · ' . e($s['tn']) . '</td><td>' . pill($s['status']) . report_link_note($s) . '</td><td class="r">' . zoom_button($link, 'Zoom', 'btn small ghost') . justify_button($s, $pendingJ) . (module_on('tickets') ? ' <a class="btn small ghost" href="' . url('famille/tickets', ['seance' => $s['id']]) . '#nouveau" title="Signaler un problème sur cette séance">Signaler</a>' : '') . '</td></tr>';
             if ($showReports && $s['status'] === ST_FAITE && trim((string) $s['report_content'] . $s['report_comment'] . $s['report_homework']) !== '') echo '<tr><td></td><td colspan="5">' . report_view($s) . '</td></tr>';
         }
         if (!$se) echo '<tr><td class="muted" colspan="6">Aucune séance.</td></tr>';

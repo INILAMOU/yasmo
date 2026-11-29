@@ -1291,7 +1291,7 @@ function resolve_trial_conflicts(int $eid, ?array $req = null): array
     return $out;
 }
 function trial_minutes(): int { return max(15, (int) setting('duree_essai', '30') ?: 30); }
-function trials_enabled(): bool { return setting('essai_actif', '1') === '1'; }
+function trials_enabled(): bool { return module_on('essais') && setting('essai_actif', '1') === '1'; }
 /** Les familles peuvent-elles demander un essai elles-mêmes (case du formulaire) ? */
 function trials_on_form(): bool { return trials_enabled() && setting('essai_formulaire', '1') === '1'; }
 /** Prochaine date (après aujourd'hui) qui tombe le jour $j (0 = lundi). */
@@ -2052,7 +2052,7 @@ function msg_proposal_alt(array $r): string
 /** Le créneau choisi sort des disponibilités et la famille ne l'a pas encore accepté. */
 function proposal_needs_ok(array $r): bool
 {
-    if ($r['kind'] === 'renouvellement') return false;
+    if (!PLUS_TARD_HORS_DISPO || $r['kind'] === 'renouvellement') return false;
     $o = (json_decode((string) $r['options'], true) ?: [])[(int) $r['choice']] ?? null;
     if (!$o || !option_mismatch($r, $o)) return false;
     return !isset($r['choice_ok']) || $r['choice_ok'] === null || (int) $r['choice_ok'] !== (int) $r['choice'];
@@ -2457,7 +2457,7 @@ function direct_enroll(array $d): array
     $topics = array_values(array_filter(array_map('intval', $d['topics'] ?? []), fn($id) => isset(courses()[$id])));
     if (!$topics) throw new RuntimeException('Choisissez la formation.');
     $course = courses()[$topics[0]];
-    $type = in_array($d['type'] ?? '', TYPES, true) ? $d['type'] : 'Individuel';
+    $type = in_array($d['type'] ?? '', types_actifs(), true) ? $d['type'] : 'Individuel';
     $minutes = max(15, (int) ($d['minutes'] ?? 60));
     $hours = (float) ($d['hours'] ?? 0);
     if ($hours <= 0) throw new RuntimeException("Indiquez le nombre d'heures du forfait.");
@@ -2946,7 +2946,7 @@ const RESUME_BACK_DAYS = 30;
 /** Date de reprise la plus ancienne acceptée : 30 jours en arrière, jamais avant le début de la pause. */
 function resume_min_date(array $e): string
 {
-    return max(add_days(today(), -RESUME_BACK_DAYS), (string) ($e['paused_on'] ?: today()));
+    return max(add_days(today(), PLUS_TARD_REPRISE_RETRO ? -RESUME_BACK_DAYS : 0), (string) ($e['paused_on'] ?: today()));
 }
 function msg_pause(int $eid): string
 {

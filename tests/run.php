@@ -10,6 +10,9 @@ file_put_contents("$tmp/config.php", "<?php return " . var_export(['db' => ['dri
 file_put_contents("$tmp/storage/installed.lock", 'test');
 putenv("YASMO_CONFIG=$tmp/config.php");
 putenv("YASMO_STORAGE=$tmp/storage");
+// Fonctions reportées « à plus tard » : désactivées par défaut dans l'application, activées ici pour vérifier que leur code fonctionne toujours.
+define('PLUS_TARD_HORS_DISPO', true);
+define('PLUS_TARD_REPRISE_RETRO', true);
 require __DIR__ . '/../app/bootstrap.php';
 require_once APP . '/intake.php';
 
@@ -2155,6 +2158,55 @@ ok(langue() === 'fr', 'langue inconnue : retour au français');
 set_setting('langue', 'en');
 ok(langue() === 'en' && t('Enregistrer') === 'Enregistrer', 'anglais choisi, table vide : texte français (rien ne casse)');
 set_setting('langue', 'fr');
+
+section('Modules (groupes, essais, salaires, tickets, postes)');
+ok(array_keys(MODULES) === ['groupes', 'essais', 'salaires', 'tickets', 'roles'], 'cinq modules déclarés');
+ok(!array_filter(modules_state(), fn($v) => !$v), 'tous les modules sont actifs par défaut (groupes compris)');
+ok(types_actifs() === TYPES, 'groupes actifs : les trois types de cours sont proposés');
+$_SESSION['user'] = ['role' => 'admin', 'id' => 1, 'label' => 'Admin'];
+ok(can_page('groupes') && can_act('dem_group_new') && can_page('essais') && can_act('trial_save') && can_page('salaires') && can_page('parametres', 'remuneration') && can_act('payroll_close') && can_page('tickets') && can_act('ticket_reply'), 'modules actifs : pages et actions ouvertes à la Directrice');
+// groupes
+set_setting('module_groupes', '0');
+ok(types_actifs() === ['Individuel'], 'groupes coupés : seul « Individuel » est proposé');
+ok(!can_page('groupes') && !can_act('dem_group_new') && !can_act('enr_group_join') && !can_act('group_add'), 'groupes coupés : page et actions refusées, même à la Directrice');
+ok(module_template_hidden('pas_groupe') && module_template_hidden('changement_groupe') && !module_template_hidden('proposition'), 'groupes coupés : modèles de message de groupe cachés');
+$hid = types_keep_hidden('types', ['Individuel', 'Binôme']);
+ok(str_contains($hid, 'value="Binôme"') && !str_contains($hid, 'Individuel'), 'groupes coupés : un type de cours déjà choisi est conservé par un champ caché');
+ok(price_for((int) val('SELECT id FROM subjects ORDER BY id LIMIT 1'), 'Binôme') >= 0, 'groupes coupés : les tarifs existants restent lisibles');
+set_setting('module_groupes', '1');
+ok(types_actifs() === TYPES && can_page('groupes') && !module_template_hidden('pas_groupe'), 'groupes réactivés : tout revient');
+// essais
+set_setting('module_essais', '0');
+ok(!trials_enabled() && !trials_on_form() && trial_checkbox(false, 'admin') === '' && trial_checkbox(false) === '', 'essais coupés : plus d\'essai ni de case dans les formulaires');
+ok(!can_page('essais') && !can_act('trial_save') && !can_act('trial_status') && module_template_hidden('essai') && module_template_hidden('essai_report'), 'essais coupés : page, actions et modèles fermés');
+set_setting('module_essais', '1');
+ok(trials_enabled() && can_page('essais'), 'essais réactivés : le réglage « essai actif » d\'origine est retrouvé');
+// salaires
+set_setting('module_salaires', '0');
+ok(!can_page('salaires') && !can_page('versements') && !can_page('parametres', 'remuneration') && !can_act('payroll_close') && !can_act('pay_save'), 'salaires coupés : pages, onglet et actions fermés');
+ok(can_page('parametres', 'catalogue') && can_page('parametres', 'modules'), 'salaires coupés : les autres onglets de Paramètres restent ouverts, dont Modules');
+set_setting('module_salaires', '1');
+// tickets
+set_setting('module_tickets', '0');
+ok(!can_page('tickets') && !can_act('ticket_reply') && !can_act('ticket_assign'), 'tickets coupés : page et actions refusées');
+set_setting('module_tickets', '1');
+// postes et droits : coupés, chaque administrateur a tous les droits
+rights_reset_cache();
+$modSec = insert('admins', ['email' => 'secretaire-modules@test.fr', 'name' => 'Secrétaire Modules', 'password_hash' => password_hash('motdepasse123', PASSWORD_DEFAULT), 'active' => 1, 'role_id' => $rid('Secrétaire'), 'created_at' => now_utc()]);
+rights_reset_cache();
+ok(!is_director($modSec) && !can('salaires', 1, $modSec) && admin_role($modSec)['name'] === 'Secrétaire', 'postes actifs : la Secrétaire garde ses droits limités');
+set_setting('module_roles', '0'); rights_reset_cache();
+ok(is_director($modSec) && can('salaires', 2, $modSec) && can('parametres', 2, $modSec) && can_page('salaires', '', $modSec), 'postes coupés : tous les administrateurs ont tous les droits');
+ok(!can_act('role_save') && !can_act('admin_role'), 'postes coupés : création et attribution de postes refusées');
+set_setting('module_roles', '1'); rights_reset_cache();
+ok(!is_director($modSec) && !can('salaires', 1, $modSec), 'postes réactivés : les droits d\'origine reviennent');
+// fonctions « à plus tard » : coupées par défaut (processus séparé, sans les drapeaux de test)
+$flags = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('define("APP", ' . var_export(__DIR__ . '/../app', true) . '); require APP . "/modules.php"; echo var_export(PLUS_TARD_HORS_DISPO, true), "|", var_export(PLUS_TARD_REPRISE_RETRO, true);') . ' 2>&1');
+ok($flags === 'false|false', '« hors disponibilités » et « reprise rétroactive » sont désactivées par défaut');
+ok(!defined('MODULE_PAGES') || !in_array('pointees', MODULE_PAGES['essais'], true), 'les séances pointées ne dépendent pas d\'un module');
+set_setting('module_groupes', '0'); set_setting('module_essais', '0');
+ok(can_page('planning') && can_page('eleves') && can_page('demandes') && can_page('forfaits'), 'groupes et essais coupés : le cœur (planning, élèves, demandes, forfaits) reste ouvert');
+set_setting('module_groupes', '1'); set_setting('module_essais', '1');
 
 section('Données de démonstration (base séparée)');
 foreach (['demo_check.php'] as $script) {
