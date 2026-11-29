@@ -168,8 +168,9 @@ curl -s -b $J "$B?p=prof" | grep -q 'data-open="fait' && echo "  ✓ enseignante
 setmod() { php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";set_setting("module_'"$1"'","'"$2"'");'; }
 H=$(curl -s -b $J "$B?p=prof"); grep -q "prof%2Ftickets" <<<"$H" && grep -q "prof%2Fheures" <<<"$H" && echo "  ✓ espace enseignante : Mes tickets et Mes heures présents" || { echo "  ✗ menu enseignante"; FAIL=1; }
 setmod tickets 0; setmod salaires 0
-H=$(curl -s -b $J "$B?p=prof"); ! grep -q "prof%2Ftickets" <<<"$H" && ! grep -q "prof%2Fheures" <<<"$H" && echo "  ✓ tickets et salaires coupés : menu enseignante sans Tickets ni Heures" || { echo "  ✗ menu enseignante après coupure"; FAIL=1; }
-for pg in tickets heures; do R=$(curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=prof/$pg"); [[ $R == 302 ]] && echo "  ✓ page prof/$pg : renvoi à l'accueil (adresse tapée à la main)" || { echo "  ✗ prof/$pg ($R)"; FAIL=1; }; done
+H=$(curl -s -b $J "$B?p=prof"); ! grep -q "prof%2Ftickets" <<<"$H" && grep -q "prof%2Fheures" <<<"$H" && ! grep -q "Signaler un problème" <<<"$H" && echo "  ✓ tickets coupés : menu enseignante sans Tickets ni bouton « Signaler », avec Mes heures" || { echo "  ✗ menu enseignante après coupure"; FAIL=1; }
+R=$(curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=prof/tickets"); [[ $R == 302 ]] && echo "  ✓ page prof/tickets : renvoi à l'accueil (adresse tapée à la main)" || { echo "  ✗ prof/tickets ($R)"; FAIL=1; }
+H=$(curl -s -b $J "$B?p=prof/heures"); grep -q "Heures réalisées" <<<"$H" && ! grep -q "Montant" <<<"$H" && ! grep -q "Tarif" <<<"$H" && echo "  ✓ salaires coupés : Mes heures reste, sans aucun montant" || { echo "  ✗ Mes heures sans montants"; FAIL=1; }
 setmod tickets 1; setmod salaires 1
 post "?p=prof" --data-urlencode act=sess_status --data-urlencode id=$TSID --data-urlencode status=Faite --data-urlencode actual_min=40 --data-urlencode content= > /dev/null
 ST1=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";echo val("SELECT status FROM sessions WHERE id=?",['$TSID']);')

@@ -148,7 +148,7 @@ $late = (int) val('SELECT COUNT(*) FROM sessions WHERE teacher_id = ? AND status
     + (module_on('essais') ? (int) val('SELECT COUNT(*) FROM trials WHERE teacher_id = ? AND status = ? AND date <= ?', [$tid, ST_PREVUE, today()]) : 0);
 $toCorrect = (int) val('SELECT COUNT(*) FROM homework_submissions hs JOIN homework h ON h.id = hs.homework_id WHERE h.teacher_id = ? AND hs.status = ?', [$tid, HW_RENDU]);
 $nav = [['prof', 'Ma semaine', $late], ['prof/calendrier', 'Mon calendrier', 0], ['prof/pointees', 'Mes séances pointées', 0], ['prof/eleves', 'Mes élèves', 0], ['prof/devoirs', 'Devoirs', $toCorrect], ['prof/supports', 'Supports de cours', 0], ['prof/disponibilites', 'Mes disponibilités', 0], ['prof/absences', 'Mes absences', 0], ['prof/heures', 'Mes heures', 0], ['prof/profil', 'Mon profil', 0], ['prof/tickets', 'Mes tickets', requester_tickets_waiting('enseignant', $tid)]];
-$nav = array_values(array_filter($nav, fn($n) => ($n[0] !== 'prof/tickets' || module_on('tickets')) && ($n[0] !== 'prof/heures' || module_on('salaires'))));
+$nav = array_values(array_filter($nav, fn($n) => $n[0] !== 'prof/tickets' || module_on('tickets')));
 $me = row('SELECT * FROM teachers WHERE id = ?', [$tid]);
 $current = $sub === 'semaine' ? 'prof' : 'prof/' . $sub;
 
@@ -426,33 +426,33 @@ switch ($sub) {
         echo '</tbody></table></div></div>';
         break;
     case 'heures':
-        if (!module_on('salaires')) redirect(url('prof'));
+        $pay = module_on('salaires');   // sans le module Salaires : seulement les heures, jamais les montants
         $m = get('m', substr(today(), 0, 7));
         $pr = payroll($m, $tid);
         $months = array_column(rows('SELECT DISTINCT substr(date,1,7) m FROM sessions WHERE teacher_id = ? ORDER BY m DESC LIMIT 12', [$tid]), 'm') ?: [$m];
         echo head_block('Mes heures', 'Mises à jour à chaque séance pointée.');
         echo '<form class="row" method="get"><input type="hidden" name="p" value="prof/heures"><select name="m" data-autosubmit aria-label="Mois">';
         foreach ($months as $mm) echo '<option value="' . $mm . '"' . ($mm === $m ? ' selected' : '') . '>' . month_label($mm) . '</option>';
-        echo '</select></form><div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi"><div class="eyebrow">Heures réalisées</div><div class="v">' . hrs($pr['hours']) . '</div></div><div class="kpi"><div class="eyebrow">Encore prévues</div><div class="v">' . hrs($pr['planned']) . '</div></div><div class="kpi"><div class="eyebrow">' . ($pr['closed'] ? 'Montant validé' : 'Montant estimé') . '</div><div class="v">' . money_pay($pr['amount']) . '</div></div></div>';
-        echo '<div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Matière</th><th class="r">Heures</th><th class="r">Tarif</th><th class="r">Montant</th></tr></thead><tbody>';
-        foreach ($pr['lines'] as $l) echo '<tr><td>' . e($l['subject']) . '</td><td class="r num">' . hrs($l['hours']) . '</td><td class="r num">' . money_pay($l['rate']) . '</td><td class="r num">' . money_pay($l['amount']) . '</td></tr>';
+        echo '</select></form><div class="kpis" style="grid-template-columns:repeat(' . ($pay ? 3 : 2) . ',minmax(0,1fr))"><div class="kpi"><div class="eyebrow">Heures réalisées</div><div class="v">' . hrs($pr['hours']) . '</div></div><div class="kpi"><div class="eyebrow">Encore prévues</div><div class="v">' . hrs($pr['planned']) . '</div></div>' . ($pay ? '<div class="kpi"><div class="eyebrow">' . ($pr['closed'] ? 'Montant validé' : 'Montant estimé') . '</div><div class="v">' . money_pay($pr['amount']) . '</div></div>' : '') . '</div>';
+        echo '<div class="panel"><div class="tbl-wrap"><table><thead><tr><th>Matière</th><th class="r">Heures</th>' . ($pay ? '<th class="r">Tarif</th><th class="r">Montant</th>' : '') . '</tr></thead><tbody>';
+        foreach ($pr['lines'] as $l) echo '<tr><td>' . e($l['subject']) . '</td><td class="r num">' . hrs($l['hours']) . '</td>' . ($pay ? '<td class="r num">' . money_pay($l['rate']) . '</td><td class="r num">' . money_pay($l['amount']) . '</td>' : '') . '</tr>';
         if (!$pr['lines']) echo '<tr><td class="muted" colspan="4">Aucune heure pointée ce mois-ci.</td></tr>';
         echo '</tbody></table></div></div>';
         $det = $pr['sessions'] ?? [];
-        echo '<div class="panel"><h3>Détail des séances facturées</h3>';
+        echo '<div class="panel"><h3>' . ($pay ? 'Détail des séances facturées' : 'Détail des séances') . '</h3>';
         if ($pr['closed'] && !$det) echo '<p class="muted small" style="margin:0">Mois clôturé : le relevé ci-dessus a été validé par l\'institut.</p>';
         elseif (!$det) echo '<p class="muted small" style="margin:0">Aucune séance facturée ce mois-ci.</p>';
         else {
-            echo '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Heure</th><th>Élève</th><th>Type</th><th class="r">Durée</th><th class="r">Tarif</th><th class="r">Montant</th></tr></thead><tbody>';
+            echo '<div class="tbl-wrap"><table><thead><tr><th>Date</th><th>Heure</th><th>Élève</th><th>Type</th><th class="r">Durée</th>' . ($pay ? '<th class="r">Tarif</th><th class="r">Montant</th>' : '') . '</tr></thead><tbody>';
             $sum = 0;
             foreach ($det as $d) {
                 $sum += $d['amount'];
                 $lnk = !empty($d['ids']) ? ' <a class="small" href="' . url('prof/pointees', ['m' => $m]) . '#se' . (int) $d['ids'][0] . '">Rapport</a>' : '';
-                echo '<tr><td class="num">' . fd($d['date']) . '</td><td class="num">' . hm((int) $d['start']) . '</td><td>' . e(implode(', ', array_unique($d['names']))) . $lnk . '</td><td>' . e($d['type']) . (!empty($d['group']) ? ' <span class="muted small">(groupe, payé une fois)</span>' : '') . '</td><td class="r num">' . hrs($d['min'] / 60) . '</td><td class="r num">' . ($d['rate'] === null ? '—' : money_pay($d['rate'])) . '</td><td class="r num">' . money_pay($d['amount']) . '</td></tr>';
+                echo '<tr><td class="num">' . fd($d['date']) . '</td><td class="num">' . hm((int) $d['start']) . '</td><td>' . e(implode(', ', array_unique($d['names']))) . $lnk . '</td><td>' . e($d['type']) . (!empty($d['group']) ? ' <span class="muted small">(groupe, payé une fois)</span>' : '') . '</td><td class="r num">' . hrs($d['min'] / 60) . '</td>' . ($pay ? '<td class="r num">' . ($d['rate'] === null ? '—' : money_pay($d['rate'])) . '</td><td class="r num">' . money_pay($d['amount']) . '</td>' : '') . '</tr>';
             }
-            echo '<tr class="total"><td colspan="6">Total du détail</td><td class="r num">' . money_pay($sum) . '</td></tr></tbody></table></div>';
+            echo ($pay ? '<tr class="total"><td colspan="6">Total du détail</td><td class="r num">' . money_pay($sum) . '</td></tr>' : '') . '</tbody></table></div>';
         }
-        echo '<p class="muted small" style="margin:8px 0 0">Les absences justifiées et les séances reportées ne sont pas payées. Une absence non justifiée est payée comme une séance faite.</p></div>';
+        echo $pay ? '<p class="muted small" style="margin:8px 0 0">Les absences justifiées et les séances reportées ne sont pas payées. Une absence non justifiée est payée comme une séance faite.</p></div>' : '</div>';
         break;
     default:
         $w = monday(today());
