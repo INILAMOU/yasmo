@@ -1249,9 +1249,7 @@ q('UPDATE trials SET status = ?, marked_at = ?, marked_by = ? WHERE id = ?', [ST
 q('UPDATE trials SET start_min = ? WHERE id = ? OR (joint_of = ? AND id <> ?)', [19 * 60 + 30, $tG, $tG, $g2]);
 unmark_trial($g2);
 ok((int) val('SELECT start_min FROM trials WHERE id = ?', [$g2]) === 19 * 60 + 30, 'pointage annulé : l\'élève reprend l\'heure actuelle du binôme');
-ok(!trial_duplicate_members(), 'contrôle : aucun élève en double dans un essai');
 q('UPDATE trials SET request_id = ?, name = ?, phone = ? WHERE id = ?', [$gB3['id'], $gB3['name'], $gB3['phone'], (int) val('SELECT id FROM trials WHERE joint_of = ? ORDER BY id DESC LIMIT 1', [$tG])]);
-ok(count(trial_duplicate_members()) === 1, 'contrôle : un élève présent deux fois dans un essai est signalé');
 q('UPDATE trials SET status = ? WHERE id = ? OR joint_of = ?', [ST_ANNULEE, $tG, $tG]);
 $dB2 = add_days($dB, 7); for ($k = 0; $k < 10 && teacher_busy_on($tidB, $dB2, $stB, 30, $tJ); $k++) $dB2 = add_days($dB2, 1);
 save_trial(['id' => (int) $sec['id'], 'teacher_id' => $tidB, 'date' => $dB2, 'start' => $stB]);
@@ -1517,61 +1515,7 @@ $mix2 = rows('SELECT * FROM sessions WHERE enrollment_id = ? AND status = ?', [$
 ok(count($mix2) === 3 && !array_filter($mix2, fn($x) => (int) $x['minutes'] !== 60), 'changer les durées des créneaux recalcule les séances à venir (3 séances d\'1 h)');
 
 
-section('Outil provisoire : tout remettre à plat au 1er novembre 2026');
-require_once ROOT . '/tests/realign_fixture.php';
-$eR = (int) val('SELECT id FROM enrollments WHERE id = ?', [$eP]);
 $pkR = (int) val('SELECT id FROM packages WHERE enrollment_id = ? ORDER BY id DESC LIMIT 1', [$eP]);
-$sesR = rows('SELECT id FROM sessions WHERE package_id = ? ORDER BY date, start_min, id', [$pkR]);
-q('UPDATE sessions SET status = ? WHERE id = ?', [ST_FAITE, $sesR[0]['id']]);
-q('UPDATE sessions SET date = ? WHERE id = ?', ['2026-09-03', $sesR[0]['id']]);
-$plR = realign_plan();
-ok($plR['packages'] >= 1 && count($plR['moves']) >= 1 && $plR['payments'] >= 0, 'aperçu : forfaits, séances à replacer, encaissements');
-try { realign_run('oui'); ok(false, 'confirmation exigée'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'RECALCULER'), 'sans le mot RECALCULER, rien ne se lance'); }
-q('INSERT INTO payroll_runs (month, teacher_id, hours, amount, details, closed_at) VALUES (?,?,?,?,?,?)', ['2026-10', (int) val('SELECT id FROM teachers LIMIT 1'), 1, 1, '[]', now_utc()]);
-try { realign_run('RECALCULER'); ok(false, 'mois clôturé'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'clôturés'), 'refus tant qu\'un mois de salaires est clôturé'); }
-q('DELETE FROM payroll_runs');
-$stFaite = (string) val('SELECT status FROM sessions WHERE id = ?', [$sesR[0]['id']]);
-$res = realign_run('RECALCULER');
-ok(count($res) === 4, 'l\'opération rend un compte rendu');
-$after = rows('SELECT * FROM sessions WHERE package_id = ? ORDER BY date, start_min, id', [$pkR]);
-ok($after && $after[0]['date'] >= '2026-11-01' && $after[0]['id'] == $sesR[0]['id'], 'la 1re séance (même faite) est replacée à partir du 1/11/2026, ordre conservé');
-ok((string) val('SELECT status FROM sessions WHERE id = ?', [$sesR[0]['id']]) === $stFaite, 'le statut de la séance ne change pas');
-ok(!val('SELECT COUNT(*) FROM packages WHERE start_date <> ?', ['2026-11-01']), 'tous les forfaits commencent le 1/11/2026');
-ok(!val('SELECT COUNT(*) FROM payments WHERE paid_on <> ? OR paid_on IS NULL', ['2026-11-01']), 'tous les encaissements sont datés du 1/11/2026');
-ok(realign_done() !== null, 'outil verrouillé après usage');
-try { realign_run('RECALCULER'); ok(false, 'usage unique'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'déjà été utilisé'), 'un second lancement est refusé'); }
-
-
-section('Contrôle du pointage : séances pointées déplacées par l\'outil, réparation par enseignante');
-q('UPDATE sessions SET marked_at = ?, marked_by = NULL WHERE id = ?', ['2026-09-03 20:00:00', $sesR[0]['id']]);
-$anoR = array_column(pointage_anomalies($tR0 = (int) val('SELECT teacher_id FROM sessions WHERE id = ?', [$sesR[0]['id']])), 'id');
-ok(in_array($sesR[0]['id'], $anoR), 'la séance faite déplacée par l\'outil est signalée (début après son pointage)');
-$rbR = realign_backup();
-ok($rbR && $rbR['path'] && is_file(STORAGE . '/backups/' . REALIGN_BACKUP_KEEP), 'la sauvegarde d\'avant l\'outil est retrouvée et mise à l\'abri du ménage des 30 jours');
-$sumR = array_values(array_filter(pointage_summary(), fn($r) => $r['id'] === $tR0))[0];
-ok($sumR['moved'] >= 1 && $sumR['restore'] >= 1 && $sumR['noauthor'] >= 1, 'résumé par enseignante : déplacées, à remettre à leur date, sans auteur');
-$snapR = rows('SELECT id, date, start_min, status, report_content FROM sessions ORDER BY id');
-$planR = pointage_repair_plan($tR0);
-$oneR = array_values(array_filter($planR['restore'], fn($x) => (int) $x['id'] === (int) $sesR[0]['id']));
-ok($oneR && $oneR[0]['orig_date'] === '2026-09-03', 'aperçu : vraie date retrouvée dans la sauvegarde (03/09)');
-ok($snapR === rows('SELECT id, date, start_min, status, report_content FROM sessions ORDER BY id'), 'le contrôle et l\'aperçu ne modifient rien');
-$nPrevR = (int) val('SELECT COUNT(*) FROM sessions WHERE package_id = ? AND status = ?', [$pkR, ST_PREVUE]);
-q('INSERT INTO payroll_runs (month, teacher_id, hours, amount, details, closed_at) VALUES (?,?,?,?,?,?)', ['2026-09', $tR0, 1, 1, '[]', now_utc()]);
-try { pointage_repair($tR0); ok(false, 'mois clôturé'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'clôturé'), 'réparation refusée si le mois d\'origine est clôturé'); }
-q('DELETE FROM payroll_runs');
-$resR = pointage_repair($tR0);
-ok(count($resR) === 3 && str_contains($resR[2], 'Sauvegarde'), 'réparation faite avec une sauvegarde juste avant');
-$fixed = row('SELECT * FROM sessions WHERE id = ?', [$sesR[0]['id']]);
-ok($fixed['date'] === '2026-09-03' && $fixed['status'] === $stFaite, 'la séance faite retrouve sa vraie date, statut inchangé');
-ok((int) val('SELECT COUNT(*) FROM sessions WHERE package_id = ? AND status = ?', [$pkR, ST_PREVUE]) === $nPrevR, 'aucune séance prévue ajoutée ni supprimée');
-$firstPrev = row('SELECT date, start_min FROM sessions WHERE package_id = ? AND status = ? ORDER BY date, start_min LIMIT 1', [$pkR, ST_PREVUE]);
-ok($firstPrev && $firstPrev['date'] === $fixed['date'] ? false : true, 'les séances prévues ne restent pas sur la date restaurée');
-ok(!in_array($sesR[0]['id'], array_column(pointage_anomalies($tR0), 'id')) && !pointage_repair_plan($tR0)['restore'], 'plus rien à réparer ensuite');
-ok(count(pointage_repair_plan($tR0)['manual']) === count(pointage_anomalies($tR0)), 'ce qui ne peut pas se réparer depuis la sauvegarde est listé « à vérifier à la main »');
-try { pointage_repair($tR0); ok(false, 'rien à réparer'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'Rien à réparer'), 'une seconde réparation est refusée proprement'); }
-ok(marked_by_label(null) === 'auteur non enregistré' && marked_by_label('famille') === 'par la famille', 'libellés : plus de « origine inconnue »');
-
-
 section('Modifier une séance pointée + détail des séances facturées');
 $tR = (int) val('SELECT teacher_id FROM sessions WHERE package_id = ? LIMIT 1', [$pkR]);
 $aid = (int) val('SELECT id FROM sessions WHERE package_id = ? AND status = ? ORDER BY date LIMIT 1', [$pkR, ST_PREVUE]);
@@ -1817,53 +1761,8 @@ if ($pkS) {
         generate_sessions((int) $toRep['schedule_id'], $toRep['date']);
     }
     ok($repDone && !val('SELECT COUNT(*) FROM sessions WHERE enrollment_id = ? AND date = ? AND start_min = ? AND status = ?', [$toRep['enrollment_id'], $toRep['date'], $toRep['start_min'], ST_PREVUE]), 'le créneau d\'une séance reportée n\'est jamais recréé');
-    $preD = recreated_duplicates();
-    ok(count($preD) === (int) val('SELECT COUNT(DISTINCT a.id) FROM sessions a JOIN sessions b ON b.enrollment_id = a.enrollment_id AND b.date = a.date AND b.start_min = a.start_min AND b.id <> a.id WHERE a.status = ? AND b.status IN (?, ?, ?, ?, ?) AND (b.status <> ? OR b.package_id < a.package_id OR (b.package_id = a.package_id AND b.id < a.id))', [ST_PREVUE, ST_FAITE, ST_ABSENT, ST_JUSTIF, ST_REPORTEE, ST_PREVUE, ST_PREVUE]), 'doublons laissés par l\'outil provisoire (deux forfaits replacés au 1/11) détectés');
-    if ($preD) ok(str_contains(remove_recreated_duplicates(), 'retirée') && !recreated_duplicates(), 'doublons retirés en un clic (avec sauvegarde)');
     ok(!val('SELECT COUNT(*) FROM sessions a JOIN sessions b ON b.enrollment_id = a.enrollment_id AND b.date = a.date AND b.start_min = a.start_min AND b.id < a.id WHERE a.status = ? AND b.status IN (?, ?, ?, ?, ?)', [ST_PREVUE, ST_PREVUE, ST_FAITE, ST_ABSENT, ST_JUSTIF, ST_REPORTEE]), 'plus aucune séance prévue au même moment qu\'une autre séance de l\'élève');
-    if ($repDone) {
-        // doublon laissé par la version 2026.11.17.6 : détecté puis retiré
-        insert_coded('sessions', 'SE', ['schedule_id' => $toRep['schedule_id'], 'package_id' => $toRep['package_id'], 'enrollment_id' => $toRep['enrollment_id'], 'student_id' => $toRep['student_id'],
-            'teacher_id' => $toRep['teacher_id'], 'subject_id' => $toRep['subject_id'], 'date' => $toRep['date'], 'start_min' => $toRep['start_min'], 'minutes' => $toRep['minutes'], 'status' => ST_PREVUE], 5);
-        $nPS = (int) val('SELECT COUNT(*) FROM sessions WHERE package_id = ? AND status = ?', [$pidS, ST_PREVUE]);
-        ok(count(recreated_duplicates()) === 1, 'doublon sur un créneau reporté détecté');
-        ok(str_contains(remove_recreated_duplicates(), 'retirée') && !recreated_duplicates(), 'doublon retiré (avec sauvegarde)');
-        ok((int) val('SELECT COUNT(*) FROM sessions WHERE package_id = ? AND status = ? AND date = ? AND start_min = ?', [$pidS, ST_PREVUE, $toRep['date'], $toRep['start_min']]) === 0 && package_planned($pidS) * 60 <= package_capacity_min(row('SELECT * FROM packages WHERE id = ?', [$pidS])) + 0.5, 'le forfait garde le bon nombre d\'heures');
-    }
 } else ok(true, 'pas de forfait commencé dans la base de test');
-
-section('Groupes : élève resté en arrière, groupes décalés et réalignement');
-$gR = row("SELECT s.*, e.group_id FROM sessions s JOIN enrollments e ON e.id = s.enrollment_id WHERE e.group_id > 0 AND e.status = 'Active' AND s.status = ? AND s.date > ?
-    AND (SELECT COUNT(*) FROM sessions x JOIN enrollments ex ON ex.id = x.enrollment_id WHERE ex.group_id = e.group_id AND x.date = s.date AND x.start_min = s.start_min AND x.status = ?) >= 2 ORDER BY s.date LIMIT 1", [ST_PREVUE, add_days(today(), 1), ST_PREVUE]);
-if ($gR) {
-    $gidR = (int) $gR['group_id'];
-    $mate = row('SELECT x.* FROM sessions x JOIN enrollments ex ON ex.id = x.enrollment_id WHERE ex.group_id = ? AND x.date = ? AND x.start_min = ? AND x.id <> ? AND x.status = ?', [$gidR, $gR['date'], $gR['start_min'], $gR['id'], ST_PREVUE]);
-    // groupe décalé : la séance d'un élève glisse d'un jour
-    q('UPDATE sessions SET date = ? WHERE id = ?', [add_days($mate['date'], 1), $mate['id']]);
-    ok(in_array($gidR, array_column(groups_desync(), 'id'), true), 'groupe décalé détecté');
-    $gpR = group_resync_plan($gidR);
-    ok((bool) $gpR, 'aperçu du réalignement');
-    ok(str_contains(group_resync($gidR), 'réaligné'), 'réalignement fait (avec sauvegarde)');
-    ok(!in_array($gidR, array_column(groups_desync(), 'id'), true), 'après réalignement, le groupe est de nouveau aligné');
-    $mNow = row('SELECT date, start_min FROM sessions WHERE id = ?', [$mate['id']]);
-    ok((int) val('SELECT COUNT(*) FROM sessions x JOIN enrollments ex ON ex.id = x.enrollment_id WHERE ex.group_id = ? AND x.date = ? AND x.start_min = ? AND x.status = ?', [$gidR, $mNow['date'], $mNow['start_min'], ST_PREVUE]) >= 2, 'la séance déplacée retrouve un créneau commun avec le groupe');
-    // élève resté en arrière au report : sa séance est déjà pointée
-    q('UPDATE sessions SET status = ? WHERE id = ?', [ST_FAITE, $mate['id']]);
-    $okR = false;
-    foreach ([7 * 60, 8 * 60, 21 * 60, 22 * 60] as $stR) { try { reschedule_session((int) $gR['id'], add_days($gR['date'], 2), $stR, 'Test'); $okR = true; break; } catch (RuntimeException $ex) { } }
-    $lbR = left_behind_msg();
-    ok($okR && str_contains($lbR, 'Attention') && str_contains($lbR, (string) val('SELECT name FROM students WHERE id = ?', [$mate['student_id']])) && str_contains($lbR, ST_FAITE), 'report d\'un groupe : l\'élève non reporté est signalé, avec la raison');
-    ok(left_behind_msg() === '', 'l\'avertissement ne s\'affiche qu\'une fois');
-} else ok(true, 'pas de groupe avec séances à venir dans la base de test');
-$tJR = row('SELECT * FROM trials WHERE joint_of IS NOT NULL LIMIT 1');
-if ($tJR) {
-    $mainR = row('SELECT * FROM trials WHERE id = ?', [$tJR['joint_of']]);
-    q('UPDATE trials SET status = ?, date = ? WHERE id = ?', [ST_PREVUE, add_days(today(), 10), $mainR['id']]);
-    q('UPDATE trials SET status = ?, date = ? WHERE id = ?', [ST_FAITE, add_days(today(), 10), $tJR['id']]);
-    try { reschedule_trial((int) $mainR['id'], add_days(today(), 12), (int) $mainR['start_min'], 'Test binôme'); } catch (RuntimeException $ex) { }
-    ok(str_contains(left_behind_msg(), $tJR['name']), 'essai en binôme : le partenaire déjà pointé est signalé au report');
-} else ok(true, 'pas d\'essai en binôme dans la base de test');
-
 
 section('Chiffrement des secrets');
 $enc = secret_encrypt('code-secret-123');
@@ -1875,14 +1774,6 @@ preg_match('/CREATE TABLE IF NOT EXISTS sessions \((.*?)\)\s*(ENGINE|$)/s', impl
 preg_match('/\bstatus VARCHAR\((\d+)\)/', $mm[1] ?? '', $ml);
 $maxSt = max(array_map('mb_strlen', [ST_PREVUE, ST_FAITE, ST_ABSENT, ST_JUSTIF, ST_REPORTEE, ST_ANNULEE]));
 ok(isset($ml[1]) && (int) $ml[1] >= $maxSt, 'colonne sessions.status assez longue pour tous les statuts (' . ($ml[1] ?? '?') . ' ≥ ' . $maxSt . ')');
-$cutS = (int) val('SELECT id FROM sessions WHERE status = ? ORDER BY id LIMIT 1', [ST_FAITE]);
-$cutPk = (int) val('SELECT package_id FROM sessions WHERE id = ?', [$cutS]);
-$before = package_consumed($cutPk);
-q('UPDATE sessions SET status = ? WHERE id = ?', [ST_ABSENT_CUT, $cutS]);
-ok(package_consumed($cutPk) < $before, 'statut coupé : la séance n\'est plus décomptée (le bug)');
-$rep = absent_status_repair();
-ok($rep['n'] === 1 && val('SELECT status FROM sessions WHERE id = ?', [$cutS]) === ST_ABSENT && package_consumed($cutPk) > 0, 'réparation : statut exact rétabli, séance décomptée');
-ok(absent_status_repair()['n'] === 0, 'réparation sans effet la seconde fois');
 
 
 section('Notification : la page demandée s\'ouvre après la connexion');
@@ -2049,15 +1940,6 @@ renew($rnId, $h1, 0, 'Virement'); $debt = enrollment_due_total($rnId);
 renew($rnId, $h1, round($debt + 1, 2), 'Virement');
 ok(abs(enrollment_due_total($rnId) - round($rnPrice * $h1 - 1, 2)) < 0.01, 'paiement partiel : l\'ancien d\'abord, le reste dû sur le nouveau');
 foreach (unpaid_packages($rnId) as $u) insert('payments', ['student_id' => $rnE['student_id'], 'package_id' => $u['id'], 'paid_on' => today(), 'amount' => $u['due'], 'method' => 'Virement', 'kind' => 'Test', 'created_at' => now_utc()]);
-// ancien comportement : tout le paiement sur le nouveau forfait → rééquilibrage
-renew($rnId, $h1, 0, 'Virement'); $oldPk = (int) val('SELECT MAX(id) FROM packages WHERE enrollment_id = ?', [$rnId]); $oldDue = enrollment_due_total($rnId);
-renew($rnId, $h1, 0, 'Virement'); $newPk = (int) val('SELECT MAX(id) FROM packages WHERE enrollment_id = ?', [$rnId]);
-insert('payments', ['student_id' => $rnE['student_id'], 'package_id' => $newPk, 'paid_on' => today(), 'amount' => round($oldDue * 2, 2), 'method' => 'Virement', 'kind' => 'Renouvellement', 'created_at' => now_utc()]);
-$tot = (float) val('SELECT SUM(amount) FROM payments WHERE package_id IN (SELECT id FROM packages WHERE enrollment_id = ?)', [$rnId]);
-$mv = rebalance_payments($rnId);
-ok(count($mv) === 1 && $mv[0]['to'] === $oldPk && abs($mv[0]['amount'] - $oldDue) < 0.01, 'aperçu du rééquilibrage : excédent du nouveau forfait vers l\'ancien');
-rebalance_payments($rnId, true);
-ok(enrollment_due_total($rnId) < 0.01 && abs((float) val('SELECT SUM(amount) FROM payments WHERE package_id IN (SELECT id FROM packages WHERE enrollment_id = ?)', [$rnId]) - $tot) < 0.01 && !rebalance_payments($rnId), 'rééquilibrage : plus rien de dû, total encaissé inchangé');
 
 
 section('Code d\'accès joint au message de confirmation');

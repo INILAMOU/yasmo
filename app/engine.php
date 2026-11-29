@@ -1242,40 +1242,6 @@ function allocate_payment(int $eid, int $pid, float $amount, string $method, str
         'kind' => $k, 'proof_path' => $proofPath, 'proof_mime' => $proofMime, 'note' => $together, 'created_at' => now_utc()]);
     return $parts;
 }
-/** Rééquilibrage : l'excédent payé sur un forfait passe aux forfaits plus anciens restés dus. $apply = false : simple aperçu. */
-function rebalance_payments(int $eid, bool $apply = false): array
-{
-    $moves = [];
-    $over = [];
-    foreach (rows('SELECT * FROM packages WHERE enrollment_id = ? ORDER BY id', [$eid]) as $p) {
-        $x = round(package_paid((int) $p['id']) - (float) $p['price'], 2);
-        if ((float) $p['price'] > 0 && $x > 0.004) $over[] = ['id' => (int) $p['id'], 'code' => (string) $p['code'], 'extra' => $x];
-    }
-    $dues = unpaid_packages($eid);
-    foreach ($over as $o) foreach ($dues as &$d) {
-        if ($o['extra'] <= 0.004 || $d['due'] <= 0.004 || $d['id'] === $o['id']) continue;
-        $x = round(min($o['extra'], $d['due']), 2);
-        $moves[] = ['from' => $o['id'], 'from_code' => $o['code'], 'to' => $d['id'], 'to_code' => $d['code'], 'amount' => $x];
-        $o['extra'] = round($o['extra'] - $x, 2); $d['due'] = round($d['due'] - $x, 2);
-    }
-    unset($d);
-    if ($apply && $moves) tx(function () use ($moves, $eid) {
-        foreach ($moves as $m) {
-            $need = $m['amount'];
-            foreach (rows('SELECT * FROM payments WHERE package_id = ? AND amount > 0 ORDER BY id DESC', [$m['from']]) as $pay) {
-                if ($need <= 0.004) break;
-                $x = round(min($need, (float) $pay['amount']), 2);
-                q('UPDATE payments SET amount = ? WHERE id = ?', [round((float) $pay['amount'] - $x, 2), $pay['id']]);
-                insert_coded('payments', 'PAY', ['student_id' => $pay['student_id'], 'package_id' => $m['to'], 'paid_on' => $pay['paid_on'], 'amount' => $x, 'method' => $pay['method'],
-                    'kind' => 'Solde forfait', 'proof_path' => $pay['proof_path'], 'proof_mime' => $pay['proof_mime'], 'note' => 'Réaffecté depuis ' . $m['from_code'] . ' (' . $pay['code'] . ')', 'created_at' => now_utc()]);
-                $need = round($need - $x, 2);
-            }
-        }
-        q('DELETE FROM payments WHERE amount <= 0.004 AND package_id IN (SELECT id FROM packages WHERE enrollment_id = ?)', [$eid]);
-        audit('paiements_reequilibres', (string) val('SELECT code FROM enrollments WHERE id = ?', [$eid]) . ' · ' . implode(', ', array_map(fn($m) => money($m['amount']) . ' ' . $m['from_code'] . ' → ' . $m['to_code'], $moves)));
-    });
-    return $moves;
-}
 
 /** Nouveau professeur pour une inscription active (tout le groupe s'il y en a un) : les forfaits sont gardés, seules les séances futures changent de main. */
 function change_teacher(int $eid, int $newTid, ?string $from = null): int

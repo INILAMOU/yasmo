@@ -443,10 +443,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 confirmation_access($rq, true);
                 flash('Nouveau code créé et joint au message de confirmation. L\'ancien ne fonctionne plus.');
                 break;
-            case 'enr_rebalance':
-                $mv = rebalance_payments($id, true);
-                flash($mv ? 'Paiements rééquilibrés : ' . implode(' · ', array_map(fn($m) => money($m['amount']) . ' de ' . $m['from_code'] . ' vers ' . $m['to_code'], $mv)) . '.' : 'Rien à rééquilibrer.');
-                break;
             case 'enr_pause':
                 flash(pause_enrollment($id, (string) post('reason'), (string) post('until'), (string) post('pause_from') ?: null));
                 $_SESSION['after_status'][$id] = 'pause';
@@ -518,15 +514,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 flash("Séance reportée ($code).");
                 if ($lb = left_behind_msg()) flash($lb, 'bad');
                 break;
-            case 'dups_remove':
-                flash(remove_recreated_duplicates());
-                redirect(url('admin/parametres', ['t' => 'controle']));
-            case 'group_resync':
-                flash(group_resync($id));
-                redirect(url('admin/parametres', ['t' => 'controle', 'grp' => $id]) . '#groupes');
-            case 'pointage_repair':
-                flash(implode(' · ', pointage_repair((int) post('teacher_id'))));
-                redirect(url('admin/parametres', ['t' => 'controle', 'ens' => (int) post('teacher_id')]));
             case 'sess_fix':
                 $code = correct_session($id, (string) post('date'), (int) to_min((string) post('time')));
                 flash("Date et heure corrigées ($code).");

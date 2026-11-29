@@ -26,7 +26,7 @@ const PAGE_DOMAIN = [
 const TAB_DOMAIN = [
     'identite' => 'parametres', 'listes' => 'parametres', 'catalogue' => 'parametres', 'tarifs' => 'parametres', 'reglages' => 'parametres', 'sources' => 'parametres', 'remuneration' => 'salaires',
     'messages' => 'messages', 'supports' => 'supports', 'comptes' => null, 'journal' => 'journal', 'numeros' => 'eleves',
-    'maj' => 'maj', 'controle' => 'planning',
+    'maj' => 'maj',
 ];
 /** Actions libres : sa propre session et sa propre sécurité, ou le simple suivi d'un message envoyé. */
 const ACT_FREE = ['reauth', 'device_revoke', 'devices_revoke_others', 'msg_track', 'msg_untrack', 'totp_start', 'totp_confirm', 'totp_cancel', 'totp_disable', 'totp_recovery', 'admin_password'];
@@ -35,10 +35,10 @@ const ACT_DOMAIN = [
     'demandes' => ['req_newcode', 'dem_choice', 'dem_hold_extend', 'dem_hold_release', 'dem_back', 'dem_recalc', 'dem_group_new', 'dem_to_indiv', 'dem_validate', 'dem_refuse', 'dem_classer', 'dem_reopen', 'dem_delete', 'dem_update', 'dem_new', 'offer_create',
         'trial_save', 'trial_report', 'trial_unmark', 'trial_status', 'trial_partner', 'trial_paid', 'trial_course', 'trial_delete', 'search_run', 'search_clear', 'search_use', 'enr_direct', 'fam_propose', 'fam_validate', 'fam_back'],
     'absences' => ['famchg_decide', 'slotreq_decide', 'abs_teacher', 'abs_closure', 'absreq_accept', 'absreq_refuse', 'abs_student', 'abs_delete'],
-    'finances' => ['enr_rebalance', 'pkg_pay', 'pkg_price', 'enr_package', 'pkg_edit', 'pkg_delete', 'pay_edit', 'pay_delete', 'enr_unpaid', 'enr_renew', 'enr_renew_remind'],
+    'finances' => ['pkg_pay', 'pkg_price', 'enr_package', 'pkg_edit', 'pkg_delete', 'pay_edit', 'pay_delete', 'enr_unpaid', 'enr_renew', 'enr_renew_remind'],
     'eleves' => ['enr_slots', 'enr_group_join', 'enr_group_start', 'group_zoom', 'group_status', 'enr_teacher', 'enr_teacher_new', 'enr_teacher_search', 'student_delete', 'group_leave', 'group_add', 'enr_delete',
         'enr_zoom', 'enr_pause', 'enr_resume', 'enr_status', 'phone_restore', 'student_add', 'student_save', 'family_save', 'family_merge', 'student_move', 'family_code'],
-    'planning' => ['sess_unreport', 'sched_generate', 'sess_status', 'sess_unmark', 'sess_report_edit', 'sess_report', 'dups_remove', 'group_resync', 'pointage_repair', 'sess_fix'],
+    'planning' => ['sess_unreport', 'sched_generate', 'sess_status', 'sess_unmark', 'sess_report_edit', 'sess_report', 'sess_fix'],
     'enseignantes' => ['teacher_delete', 'cand_accept', 'cand_note', 'cand_refuse', 'profreq_accept', 'profreq_refuse', 'teacher_save', 'teacher_code', 'dispo_add', 'dispo_edit', 'dispo_del'],
     'salaires' => ['payroll_close', 'payroll_reopen', 'pay_save', 'pay_apply_all'],
     'supports' => ['support_decide', 'support_add', 'support_import', 'support_move', 'support_del'],

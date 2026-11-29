@@ -1029,7 +1029,6 @@ function admin_view_pointees(): string
     $nEd = count(array_filter($rs, fn($x) => (int) $x['hist'] > 0));
     ob_start(); ?>
     <?= head_block('Séances pointées', "Les séances déjà pointées (faites ou absences) : par qui, quand, et l'état du rapport. Une séance de binôme ou de groupe tient sur une ligne : chaque élève avec son statut, le rapport du groupe une seule fois.") ?>
-    <?php $nAno = count(pointage_anomalies()); if ($nAno): ?><p class="flash bad"><b><?= $nAno ?></b> séance(s) pointée(s) portent une date postérieure à leur pointage (déplacées après coup). <a href="<?= url('admin/parametres', ['t' => 'controle']) ?>">Ouvrir le contrôle du pointage</a></p><?php endif ?>
     <form class="row" method="get"><input type="hidden" name="p" value="admin/pointees">
       <select name="m" data-autosubmit aria-label="Mois"><?php foreach ($months as $mm): ?><option value="<?= $mm ?>" <?= $mm === $m ? 'selected' : '' ?>><?= month_label($mm) ?></option><?php endforeach ?></select>
       <select name="k" data-autosubmit aria-label="Type de séance"><?= options_html(['tous' => 'Cours et essais', 'cours' => 'Cours seulement', 'essais' => "Essais seulement"], $kind) ?></select>
@@ -1401,12 +1400,6 @@ function admin_view_inscription(): string
       <?= copy_box('msgEnsSt', $after === 'fin' ? msg_fin_enseignante((int) $e['id']) : msg_pause_enseignante((int) $e['id']), $tph) ?></div>
     <?php endif ?>
     <?= $e['status'] === 'Suspendue' ? enrollment_pause_panel($e) : '' ?>
-    <?php if ($mvs = rebalance_payments((int) $e['id'])): ?>
-    <div class="panel" style="border-color:var(--warn)"><h3>Paiements à rééquilibrer</h3>
-      <p class="small" style="margin:0 0 6px">Un forfait a été payé plus que son prix alors qu'un forfait plus ancien reste dû (paiement d'un renouvellement qui couvrait aussi le solde). Proposition :</p>
-      <ul class="small" style="margin:0 0 8px"><?php foreach ($mvs as $m): ?><li><?= money($m['amount']) ?> passent de <?= e($m['from_code']) ?> (payé en trop) à <?= e($m['to_code']) ?> (dû)</li><?php endforeach ?></ul>
-      <form method="post"><?= csrf_field() ?><input type="hidden" name="act" value="enr_rebalance"><input type="hidden" name="id" value="<?= $e['id'] ?>"><button class="btn primary small" data-confirm="Rééquilibrer ces paiements ? Le total encaissé ne change pas.">Rééquilibrer les paiements</button></form></div>
-    <?php endif ?>
     <?= enrollment_debt_panel($e) ?>
     <?= origin_request_panel($req) ?>
     <?php $pv = $_SESSION['pkg_preview'] ?? null; if ($pv && ($pvp = row('SELECT * FROM packages WHERE id = ? AND enrollment_id = ?', [(int) $pv['id'], (int) $e['id']]))): unset($_SESSION['pkg_preview']); $r = $pv['res']; ?>
@@ -1906,77 +1899,6 @@ function admin_view_parametres(): string
                   Pour les rappels, ajoutez dans cPanel → Tâches cron, <b>toutes les 5 minutes</b> : <code>/usr/local/bin/php <?= e(ROOT) ?>/cron.php rappels</code></p>
               </div></fieldset>
               <div><button class="btn primary">Enregistrer les réglages</button></div></form></div>
-            <?php break;
-        case 'controle':
-            $rb = realign_backup(); $sum = pointage_summary(); $cid = (int) get('ens', 0);
-            $plan = $cid ? pointage_repair_plan($cid) : null; $cname = $cid ? (string) val('SELECT name FROM teachers WHERE id = ?', [$cid]) : ''; ?>
-            <?php $ra = json_decode((string) setting('reparation_absences', ''), true); if (!empty($ra['n'])): ?>
-            <div class="panel"><h3>Absences non justifiées rétablies</h3>
-              <p class="small" style="margin:0 0 6px">Le <?= e(fdt((string) $ra['at'])) ?>, <b><?= (int) $ra['n'] ?></b> séance(s) pointée(s) « Absence non justifiée » ont été rétablies. La base de données coupait ce statut ; ces séances n'étaient ni décomptées des forfaits, ni payées, ni listées. Elles le sont maintenant.</p>
-              <?php if ($ra['closed']): ?><p class="small" style="margin:8px 0 4px"><span class="pill p-warn">Mois de salaire déjà clôturés</span> Ces séances n'étaient pas dans le relevé validé : réglez-les sur le mois suivant ou rouvrez le mois.</p>
-                <ul class="small"><?php foreach ($ra['closed'] as $c): ?><li><?= e(month_label($c['month'])) ?> · <?= e((string) $c['tn']) ?> · <?= e(fd($c['date'])) ?> · <?= e((string) $c['sn']) ?> · <?= hrs($c['min'] / 60) ?></li><?php endforeach ?></ul><?php endif ?>
-              <?php if ($ra['over']): ?><p class="small" style="margin:8px 0 4px"><span class="pill p-warn">Forfaits avec trop de séances prévues</span> Ces absences n'étaient pas décomptées, donc des séances en plus ont été programmées. Vérifiez la fin de ces forfaits :</p>
-                <ul class="small"><?php foreach ($ra['over'] as $o): ?><li><?= e($o['code']) ?> : <?= hrs($o['plan']) ?> au planning pour <?= hrs($o['cap']) ?></li><?php endforeach ?></ul><?php endif ?>
-            </div><?php endif ?>
-            <div class="panel"><h3>Contrôle du pointage</h3>
-              <p class="small" style="margin:0 0 8px">Une séance pointée ne change jamais de date. Ce contrôle liste les séances dont l'heure de début est <b>après</b> leur pointage : elles ont été déplacées après coup.
-                <?php if ($rb): ?>L'outil provisoire de remise à plat a tourné le <b><?= e(fdt($rb['at'])) ?></b> et a déplacé aussi des séances déjà pointées.
-                <?= $rb['path'] ? 'La sauvegarde faite juste avant est conservée : elle donne la vraie date de chaque séance.' : '<span class="pill p-warn">Sauvegarde d\'avant l\'outil introuvable</span> : les séances seront à corriger à la main.' ?><?php endif ?>
-                Le contrôle ne modifie rien ; la réparation se lance enseignante par enseignante.</p>
-              <div class="tbl-wrap"><table><thead><tr><th>Enseignante</th><th class="r">Pointées déplacées</th><th class="r">dont datées dans le futur</th><th class="r">À remettre à leur date</th><th class="r">Sans auteur</th><th></th></tr></thead><tbody>
-              <?php foreach ($sum as $r): if (!$r['moved'] && !$r['restore'] && !$r['noauthor']) continue; ?><tr<?= $r['id'] === $cid ? ' class="hl"' : '' ?>>
-                <td><?= e($r['name']) ?></td><td class="num r"><?= $r['moved'] ?: '—' ?></td><td class="num r"><?= $r['future'] ? '<span class="pill p-warn">' . $r['future'] . '</span>' : '—' ?></td>
-                <td class="num r"><?= $r['restore'] ? '<b>' . $r['restore'] . '</b>' : '—' ?></td><td class="num r muted"><?= $r['noauthor'] ?: '—' ?></td>
-                <td class="r"><?php if ($r['moved'] || $r['restore']): ?><a class="btn small" href="<?= url('admin/parametres', ['t' => 'controle', 'ens' => $r['id']]) ?>#rep">Voir le détail</a><?php endif ?></td></tr>
-              <?php endforeach ?>
-              <?php if (!array_filter($sum, fn($r) => $r['moved'] || $r['restore'] || $r['noauthor'])): ?><tr><td colspan="6" class="muted">Aucune anomalie de pointage.</td></tr><?php endif ?>
-              </tbody></table></div>
-              <p class="muted small" style="margin:8px 0 0">« Sans auteur » : séances pointées avant le 14/11/2026, date à laquelle l'application a commencé à noter qui pointe. Ce n'est pas une erreur.</p></div>
-            <?php $dups = recreated_duplicates(); if ($dups): ?>
-            <div class="panel" id="doublons" style="border-color:var(--bad,#b5452f)"><h3>Séances en double <span class="pill p-bad"><?= count($dups) ?></span></h3>
-              <p class="small" style="margin:0 0 6px">Séances prévues placées au même moment qu'une autre séance du même élève (reportée, faite, absence, ou prévue d'un forfait précédent). Elles viennent de l'outil provisoire du 14/11 et d'un défaut corrigé du changement de date de début. Ces doublons sont à retirer ; les forfaits retrouvent ensuite leurs séances en fin de forfait. Les séances pointées ne sont pas touchées.</p>
-              <ul class="small" style="margin:0"><?php foreach ($dups as $x): ?><li><?= e($x['sname']) ?> · <?= fd($x['date']) ?> <?= hm((int) $x['start_min']) ?> · <?= e($x['tname']) ?> <span class="muted">(déjà une séance « <?= e((string) $x['other']) ?> » à ce moment)</span></li><?php endforeach ?></ul>
-              <form method="post" class="row" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="act" value="dups_remove"><button class="btn primary" data-confirm="Retirer les <?= count($dups) ?> séance(s) en double ? Une sauvegarde est faite juste avant.">Retirer les <?= count($dups) ?> séance(s) en double</button></form></div>
-            <?php endif ?>
-            <?php $tdup = trial_duplicate_members(); if ($tdup): ?>
-            <div class="panel" id="essaisDoubles" style="border-color:var(--bad,#b5452f)"><h3>Élève présent deux fois dans un essai en binôme <span class="pill p-bad"><?= count($tdup) ?></span></h3>
-              <p class="small" style="margin:0 0 6px">Gardez l'essai qui est à l'heure du binôme, annulez l'autre (bouton « Annuler » de sa fiche), puis rendez l'essai gardé offert s'il le faut.</p>
-              <ul class="small" style="margin:0"><?php foreach ($tdup as $x): ?><li><b><?= e($x['name']) ?></b> : <a href="<?= url('admin/essais', ['id' => $x['a_id']]) ?>#ess<?= $x['a_id'] ?>"><?= e($x['a_code']) ?></a> (<?= fd($x['a_date']) ?> <?= hm((int) $x['a_start']) ?>, <?= e($x['a_status']) ?>, <?= $x['a_paid'] ? 'payant' : 'offert' ?>) et <a href="<?= url('admin/essais', ['id' => $x['b_id']]) ?>#ess<?= $x['b_id'] ?>"><?= e($x['b_code']) ?></a> (<?= fd($x['b_date']) ?> <?= hm((int) $x['b_start']) ?>, <?= e($x['b_status']) ?>, <?= $x['b_paid'] ? 'payant' : 'offert' ?>)</li><?php endforeach ?></ul></div>
-            <?php endif ?>
-            <?php $gds = groups_desync(); $gng = group_type_without_group(); $gsel = (int) get('grp', 0); $gplan = $gsel ? group_resync_plan($gsel) : []; ?>
-            <div class="panel" id="groupes"><h3>Groupes et binômes</h3>
-              <p class="small" style="margin:0 0 8px">Les élèves d'un groupe doivent avoir leurs séances au même moment : un report déplace alors tout le groupe. Liste des groupes dont les séances à venir ne coïncident plus (6 prochaines semaines).</p>
-              <?php if (!$gds && !$gng): ?><p class="muted" style="margin:0">Tous les groupes sont alignés.</p><?php endif ?>
-              <?php if ($gds): ?><div class="tbl-wrap"><table><thead><tr><th>Groupe</th><th>Enseignante</th><th>Séances qu'un élève a seul</th><th></th></tr></thead><tbody>
-              <?php foreach ($gds as $g): ?><tr<?= $g['id'] === $gsel ? ' class="hl"' : '' ?>><td><b><?= e($g['code']) ?></b></td><td><?= e($g['tname']) ?></td>
-                <td class="small"><?php foreach ($g['members'] as $m): ?><div><b><?= e($m['name']) ?></b> : <?= e(implode(', ', array_map(fn($k) => fd(explode('|', $k)[0]) . ' ' . hm((int) explode('|', $k)[1]), array_slice($m['only'], 0, 4)))) ?><?= count($m['only']) > 4 ? '…' : '' ?></div><?php endforeach ?></td>
-                <td class="r"><a class="btn small" href="<?= url('admin/parametres', ['t' => 'controle', 'grp' => $g['id']]) ?>#groupes">Voir l'aperçu</a></td></tr><?php endforeach ?>
-              </tbody></table></div><?php endif ?>
-              <?php if ($gsel): $gc = (string) val('SELECT code FROM class_groups WHERE id = ?', [$gsel]); ?>
-                <?php if ($gplan): ?><p class="small" style="margin:10px 0 4px">Réaligner <b><?= e($gc) ?></b> : les séances prévues à venir de chaque élève reprennent, dans l'ordre, les créneaux du groupe (séances pointées, reportées et absences inchangées ; aucune séance ajoutée ni supprimée).</p><ul class="small" style="margin:0">
-                  <?php foreach ($gplan as $rp): $ch = array_values($rp['changes']); ?><li><b><?= e($rp['student']) ?></b> : <?= count($ch) ?> séance(s), la première passe du <?= fd($ch[0][0]) ?> <?= hm($ch[0][1]) ?> au <b><?= fd($ch[0][2]) ?> <?= hm($ch[0][3]) ?></b></li><?php endforeach ?></ul>
-                  <form method="post" class="row" style="margin-top:8px"><?= csrf_field() ?><input type="hidden" name="act" value="group_resync"><input type="hidden" name="id" value="<?= $gsel ?>"><button class="btn primary" data-confirm="Réaligner les séances prévues du groupe <?= e($gc) ?> ? Une sauvegarde est faite juste avant.">Réaligner le groupe <?= e($gc) ?></button></form>
-                <?php else: ?><p class="small" style="margin:10px 0 0">Groupe <?= e($gc) ?> : le réalignement sur les créneaux ne changerait rien. Les écarts viennent d'un report ou d'une correction faits pour un seul élève : reportez la séance de l'autre élève à la même date.</p><?php endif ?>
-              <?php endif ?>
-              <?php if ($gng): ?><p class="small" style="margin:12px 0 4px"><span class="pill p-warn">Sans groupe</span> inscriptions Binôme ou Collectif rattachées à aucun groupe (chaque élève y est traité comme seul) :</p><ul class="small" style="margin:0">
-                <?php foreach ($gng as $x): ?><li><a href="<?= url('admin/inscription', ['id' => $x['id']]) ?>"><?= e($x['name']) ?> · <?= e($x['code']) ?> (<?= e($x['type']) ?>)</a></li><?php endforeach ?></ul><?php endif ?>
-            </div>
-            <?php if ($plan): ?>
-            <div class="panel" id="rep"><h3>Réparation pour <?= e($cname) ?></h3>
-              <?php if ($plan['restore']): ?>
-              <p class="small" style="margin:0 0 6px"><b><?= count($plan['restore']) ?></b> séance(s) pointée(s) retrouvent la date qu'elles avaient avant l'outil (statut, durée et rapport inchangés) :</p>
-              <div class="tbl-wrap"><table><thead><tr><th>Élève</th><th>Statut</th><th>Date actuelle</th><th>Vraie date</th><th>Pointée le</th></tr></thead><tbody>
-              <?php foreach ($plan['restore'] as $x): ?><tr><td><?= e($x['sname']) ?></td><td><?= pill($x['status']) ?></td><td class="num"><?= fd($x['date']) ?> <?= hm((int) $x['start_min']) ?></td><td class="num"><b><?= fd($x['orig_date']) ?> <?= hm($x['orig_start']) ?></b></td><td class="num small"><?= e(fdt($x['marked_at'])) ?></td></tr><?php endforeach ?>
-              </tbody></table></div>
-              <?php if ($plan['replace']): ?><p class="small" style="margin:10px 0 4px">Les séances prévues reprennent les créneaux libérés, dans l'ordre (aucune séance ajoutée ni supprimée) :</p><ul class="small" style="margin:0">
-                <?php foreach ($plan['replace'] as $rp): $ch = array_values($rp['changes']); ?><li><b><?= e($rp['student']) ?></b> : <?= count($ch) ?> séance(s), la première passe du <?= fd($ch[0][0]) ?> <?= hm($ch[0][1]) ?> au <b><?= fd($ch[0][2]) ?> <?= hm($ch[0][3]) ?></b></li><?php endforeach ?></ul><?php endif ?>
-              <?php if ($plan['blocked']): ?><p class="flash bad" style="margin:10px 0 0">Mois de salaires clôturé : <?= e(implode(', ', $plan['blocked'])) ?>. Rouvrez-le dans Salaires avant de réparer.</p><?php endif ?>
-              <form method="post" class="row" style="margin-top:10px"><?= csrf_field() ?><input type="hidden" name="act" value="pointage_repair"><input type="hidden" name="teacher_id" value="<?= $cid ?>">
-                <button class="btn primary" <?= $plan['blocked'] ? 'disabled' : '' ?> data-confirm="Remettre les séances pointées de <?= e($cname) ?> à leur vraie date et replacer ses séances prévues ? Une sauvegarde est faite juste avant.">Réparer le pointage de <?= e($cname) ?></button></form>
-              <?php else: ?><p class="small" style="margin:0">Aucune séance à remettre à sa date à partir de la sauvegarde.</p><?php endif ?>
-              <?php if ($plan['manual']): ?><p class="small" style="margin:12px 0 4px"><span class="pill p-warn">À vérifier à la main</span> séances pointées avant leur heure, sans trace dans la sauvegarde :</p><ul class="small" style="margin:0">
-                <?php foreach ($plan['manual'] as $x): ?><li><a href="<?= url('admin/seance', ['id' => $x['id']]) ?>"><?= e($x['sname']) ?> · <?= fd($x['date']) ?> <?= hm((int) $x['start_min']) ?></a> · <?= e($x['status']) ?> · pointée le <?= e(fdt($x['marked_at'])) ?></li><?php endforeach ?></ul><?php endif ?>
-            </div><?php endif ?>
             <?php break;
         case 'numeros':
             require_once APP . '/backup_compare.php';
