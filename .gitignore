@@ -1,0 +1,6 @@
+# Jamais dans le dépôt : configuration (mots de passe, clés) et données de l'institut
+config.php
+storage/*
+!storage/.htaccess
+*.zip
+.DS_Store
