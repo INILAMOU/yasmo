@@ -3318,12 +3318,7 @@ function add_support(array $d, string $role, int $authorId): string
     if ($title === '') throw new RuntimeException('Donnez un titre au support (ex. : « Livre Al-Qaida An-Nouraniya », « Résumé de la leçon 3 »).');
     if ($url !== '' && !preg_match('#^https?://[^\s]+$#i', $url)) throw new RuntimeException('Le lien doit commencer par https://');
     $row = ['scope' => $scope, 'title' => $title, 'note' => mb_substr(trim((string) ($d['note'] ?? '')), 0, 500) ?: null, 'url' => $url ?: null, 'author_role' => $role, 'author_id' => $authorId, 'created_at' => now_utc()];
-    if ($scope === 'proposition') {   // proposée par une enseignante à la bibliothèque de l'institut, validée ensuite par l'administration
-        if ($role !== 'enseignant') throw new RuntimeException('Proposition réservée aux enseignantes.');
-        if (!val('SELECT 1 FROM teacher_courses WHERE teacher_id = ? AND course_id = ?', [$authorId, (int) ($d['course_id'] ?? 0)])) throw new RuntimeException('Choisissez une formation que vous enseignez.');
-        if (empty($d['rights'])) throw new RuntimeException('Cochez la case sur les droits : vous avez créé ce document, ou il est libre de droits.');
-        $row['course_id'] = (int) $d['course_id']; $row['status'] = 'Proposé';
-    } elseif ($scope === 'formation') {
+    if ($scope === 'formation') {
         if ($role !== 'admin') throw new RuntimeException('Seule l\'administration gère la bibliothèque des formations.');
         if (!isset(courses()[(int) ($d['course_id'] ?? 0)])) throw new RuntimeException('Choisissez la formation.');
         $row['course_id'] = (int) $d['course_id'];
@@ -3349,17 +3344,12 @@ function add_support(array $d, string $role, int $authorId): string
     if (empty($row['url']) && empty($row['file_path'])) throw new RuntimeException('Joignez un fichier ou collez un lien.');
     $sid = insert('supports', $row);
     audit('support_ajoute', $row['scope'] . ' · ' . $title);
-    if ($row['scope'] === 'proposition') {
-        notify_admins('Support proposé par ' . teacher_name($authorId), '« ' . $title . ' » pour ' . (courses()[$row['course_id']]['name'] ?? 'une formation') . ' : à valider pour la bibliothèque de l\'institut.', url('admin/parametres', ['t' => 'supports']) . '#propositions', 'sup' . $sid);
-        return 'Support « ' . $title . ' » proposé à l\'institut : vous serez prévenue de la décision.';
-    }
     return 'Support « ' . $title . ' » ajouté.';
 }
 function support_visible(array $s, array $u): bool
 {
     if ($u['role'] === 'admin') return true;
     if ($u['role'] === 'enseignant') {
-        if ($s['scope'] === 'proposition') return $s['author_role'] === 'enseignant' && (int) $s['author_id'] === (int) $u['id'];
         if ($s['scope'] === 'formation') return (bool) val('SELECT 1 FROM teacher_courses WHERE teacher_id = ? AND course_id = ?', [$u['id'], $s['course_id']]);
         if ($s['scope'] === 'eleve') return (bool) val('SELECT 1 FROM enrollments WHERE id = ? AND teacher_id = ?', [$s['enrollment_id'], $u['id']]);
         if ($s['scope'] === 'groupe') return (bool) val('SELECT 1 FROM class_groups WHERE id = ? AND teacher_id = ?', [$s['group_id'], $u['id']]);
@@ -3379,50 +3369,6 @@ function delete_support(int $id, string $role, int $uid): string
     if ($s['file_path']) { $full = realpath(STORAGE . '/supports/' . $s['file_path']); $base = realpath(STORAGE . '/supports'); if ($full && $base && str_starts_with($full, $base . DIRECTORY_SEPARATOR)) @unlink($full); }
     audit('support_supprime', $s['title']);
     return 'Support supprimé.';
-}
-/** Propose à l'institut un support déjà donné à un élève : copie du fichier, l'original reste chez l'élève. */
-function propose_existing_support(int $srcId, int $tid, int $courseId, bool $rights): string
-{
-    $s = row("SELECT * FROM supports WHERE id = ? AND author_role = 'enseignant' AND author_id = ? AND scope IN ('eleve', 'groupe')", [$srcId, $tid]);
-    if (!$s) throw new RuntimeException('Support introuvable.');
-    if (!$rights) throw new RuntimeException('Cochez la case sur les droits : vous avez créé ce document, ou il est libre de droits.');
-    $courseId = $courseId ?: (int) $s['course_id'];
-    if (!val('SELECT 1 FROM teacher_courses WHERE teacher_id = ? AND course_id = ?', [$tid, $courseId])) throw new RuntimeException('Choisissez une formation que vous enseignez.');
-    if (val("SELECT 1 FROM supports WHERE scope IN ('proposition', 'formation') AND author_id = ? AND title = ? AND course_id = ? AND (status IS NULL OR status = 'Proposé')", [$tid, $s['title'], $courseId])) throw new RuntimeException('Ce support est déjà proposé ou dans la bibliothèque.');
-    $file = null;
-    if ($s['file_path']) {
-        $src = STORAGE . '/supports/' . $s['file_path'];
-        if (!is_file($src)) throw new RuntimeException('Fichier introuvable.');
-        $dir = STORAGE . '/supports/' . date('Y-m'); if (!is_dir($dir)) mkdir($dir, 0750, true);
-        $name = date('Ymd-His') . '-' . bin2hex(random_bytes(6)) . '.' . pathinfo($src, PATHINFO_EXTENSION);
-        if (!copy($src, "$dir/$name")) throw new RuntimeException('Impossible de copier le fichier.');
-        $file = date('Y-m') . '/' . $name;
-    }
-    $id = insert('supports', ['scope' => 'proposition', 'status' => 'Proposé', 'course_id' => $courseId, 'title' => $s['title'], 'note' => $s['note'], 'url' => $s['url'], 'file_path' => $file, 'mime' => $s['mime'], 'size' => $s['size'], 'author_role' => 'enseignant', 'author_id' => $tid, 'created_at' => now_utc()]);
-    audit('support_propose', $s['title']);
-    notify_admins('Support proposé par ' . teacher_name($tid), '« ' . $s['title'] . ' » pour ' . (courses()[$courseId]['name'] ?? 'une formation') . ' : à valider pour la bibliothèque de l\'institut.', url('admin/parametres', ['t' => 'supports']) . '#propositions', 'sup' . $id);
-    return 'Support « ' . $s['title'] . ' » proposé à l\'institut : vous serez prévenue de la décision.';
-}
-/** Décision de l'administration sur une proposition : validé (entre dans la bibliothèque) ou refusé (motif). */
-function decide_support(int $id, bool $accept, array $in): string
-{
-    $s = row("SELECT * FROM supports WHERE id = ? AND scope = 'proposition' AND status = 'Proposé'", [$id]);
-    if (!$s) throw new RuntimeException('Proposition introuvable ou déjà traitée.');
-    $title = mb_substr(trim((string) ($in['title'] ?? '')), 0, 255) ?: $s['title'];
-    $course = (int) ($in['course_id'] ?? 0) ?: (int) $s['course_id'];
-    if (!isset(courses()[$course])) throw new RuntimeException('Formation inconnue.');
-    if ($accept) {
-        update('supports', $id, ['scope' => 'formation', 'status' => null, 'title' => $title, 'note' => mb_substr(trim((string) ($in['note'] ?? $s['note'] ?? '')), 0, 500) ?: null, 'course_id' => $course, 'reviewed_at' => now_utc()]);
-        audit('support_valide', $title . ' · ' . teacher_name((int) $s['author_id']));
-        notify('enseignant', (int) $s['author_id'], 'Support validé ✓', '« ' . $title . ' » est ajouté à la bibliothèque de l\'institut (' . courses()[$course]['name'] . '). Merci !', url('prof/supports'), 'sup' . $id);
-        return 'Support validé : il est dans la bibliothèque de « ' . courses()[$course]['name'] . ' ».';
-    }
-    $why = mb_substr(trim((string) ($in['reason'] ?? '')), 0, 255);
-    if ($why === '') throw new RuntimeException('Indiquez le motif du refus (il est envoyé à l\'enseignante).');
-    update('supports', $id, ['status' => 'Refusé', 'review_note' => $why, 'reviewed_at' => now_utc()]);
-    audit('support_refuse', $s['title'] . ' · ' . $why);
-    notify('enseignant', (int) $s['author_id'], 'Support non retenu', '« ' . $s['title'] . ' » : ' . $why, url('prof/supports'), 'sup' . $id);
-    return 'Proposition refusée : l\'enseignante est prévenue avec le motif.';
 }
 /** Supports d'un élève (les siens et ceux de son groupe). */
 function enrollment_supports(int $eid): array
@@ -4281,59 +4227,4 @@ function request_duplicates(array $r): array
     return $out;
 }
 
-/** Import en lot de supports « lien » dans la bibliothèque d'une formation : lignes « collection ; titre ; lien » (CSV). Déjà présents (même lien) : ignorés. */
-function import_supports(int $courseId, string $csv, int $adminId): string
-{
-    if ($courseId && !isset(courses()[$courseId])) throw new RuntimeException('Choisissez la formation.');
-    $byName = [];
-    foreach (courses() as $cid => $cc) $byName[mb_strtolower(trim($cc['name']))] = $cid;
-    $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
-    $lines = preg_split('/\r\n|\r|\n/', $csv);
-    $added = 0; $skipped = 0; $bad = [];
-    if (count($lines) > 1200) throw new RuntimeException('Fichier trop long (1 200 lignes au plus).');
-    $per = [];
-    tx(function () use ($lines, $courseId, $adminId, $byName, &$added, &$skipped, &$bad, &$per) {
-        foreach ($lines as $i => $line) {
-            if (trim($line) === '') continue;
-            $sep = substr_count($line, ';') >= 2 ? ';' : (substr_count($line, "\t") >= 2 ? "\t" : ',');
-            $c = array_map('trim', str_getcsv($line, $sep));
-            if (count($c) < 3) { $bad[] = $i + 1; continue; }
-            [$coll, $title, $url] = $c;
-            $cid = $courseId;
-            if (!empty($c[3])) {   // 4e colonne facultative : nom de la formation
-                $cid = $byName[mb_strtolower($c[3])] ?? 0;
-                if (!$cid) { $bad[] = ($i + 1) . ' (formation « ' . $c[3] . ' » inconnue)'; continue; }
-            }
-            if (!$cid) { $bad[] = ($i + 1) . ' (sans formation)'; continue; }
-            if (!preg_match('#^https?://[^\s]+$#i', $url)) { if ($i > 0) $bad[] = $i + 1; continue; }   // la ligne d'en-tête est ignorée sans bruit
-            if ($title === '') { $bad[] = $i + 1; continue; }
-            if (val("SELECT 1 FROM supports WHERE scope = 'formation' AND course_id = ? AND url = ?", [$cid, $url])) { $skipped++; continue; }
-            $per[$cid] = ($per[$cid] ?? 0) + 1;
-            insert('supports', ['scope' => 'formation', 'course_id' => $cid, 'title' => mb_substr($title, 0, 255), 'note' => $coll !== '' ? mb_substr('Collection : ' . $coll, 0, 500) : null,
-                'url' => mb_substr($url, 0, 500), 'author_role' => 'admin', 'author_id' => $adminId, 'created_at' => now_utc()]);
-            $added++;
-        }
-    });
-    $where = implode(', ', array_map(fn($cid, $n) => courses()[$cid]['name'] . ' (' . $n . ')', array_keys($per), $per));
-    audit('supports_importes', $where . ' · ' . $skipped . ' déjà présent(s)');
-    return $added . ' support(s) ajouté(s)' . ($where ? ' : ' . $where : '') . ($skipped ? ', ' . $skipped . ' déjà présent(s) ignoré(s)' : '') . ($bad ? '. Lignes non reconnues : ' . implode(', ', array_slice($bad, 0, 15)) : '') . '.';
-}
 
-/** Déplace des supports de la bibliothèque vers une autre formation : cases cochées et/ou toute une collection (note « Collection : … »). */
-function move_supports(int $courseId, array $ids, string $collection = '', ?int $fromCourse = null): string
-{
-    if (!isset(courses()[$courseId])) throw new RuntimeException('Choisissez la formation de destination.');
-    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
-    $n = 0;
-    tx(function () use ($courseId, $ids, $collection, $fromCourse, &$n) {
-        foreach ($ids as $id) $n += q("UPDATE supports SET course_id = ? WHERE id = ? AND scope = 'formation' AND course_id <> ?", [$courseId, $id, $courseId])->rowCount();
-        if ($collection !== '') {
-            $sql = "UPDATE supports SET course_id = ? WHERE scope = 'formation' AND note = ? AND course_id <> ?"; $par = [$courseId, 'Collection : ' . $collection, $courseId];
-            if ($fromCourse) { $sql .= ' AND course_id = ?'; $par[] = $fromCourse; }
-            $n += q($sql, $par)->rowCount();
-        }
-    });
-    if (!$n) throw new RuntimeException('Aucun support déplacé : cochez des supports ou choisissez une collection (déjà dans cette formation ?).');
-    audit('supports_deplaces', $n . ' vers ' . courses()[$courseId]['name']);
-    return $n . ' support(s) déplacé(s) vers « ' . courses()[$courseId]['name'] . ' ».';
-}

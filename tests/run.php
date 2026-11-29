@@ -927,20 +927,10 @@ $famAny = (int) val('SELECT id FROM families LIMIT 1');
 ok(!support_visible($sF, ['role' => 'famille', 'id' => $famAny]), 'bibliothèque : jamais visible par les familles');
 ok(str_contains($err(fn() => add_support(['scope' => 'formation', 'course_id' => $cAng, 'title' => 'x', 'url' => 'https://a.b'], 'enseignant', $tAng)), 'administration'), 'une enseignante ne modifie pas la bibliothèque');
 $eS = row("SELECT e.*, st.family_id FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.status = 'Active' ORDER BY e.id LIMIT 1");
-$csvImp = "\xEF\xBB\xBFcollection;titre;lien\r\nTome A;Livre 1;https://drive.google.com/file/d/AAA/view\r\nTome A;Livre 2;https://drive.google.com/file/d/BBB/view;Anglais\r\nTome B;Sans lien;pas-un-lien\r\n";
-ok(str_contains(import_supports($cAng, $csvImp, 1), '2 support(s) ajouté(s)'), 'import de liste : deux livres ajoutés');
-ok(str_contains($err(fn() => import_supports(0, "a;b;https://x.org/1\n", 1)), 'sans formation') || str_contains(import_supports(0, "a;b;https://x.org/1;Inconnue\n", 1), 'inconnue'), 'import de liste : formation absente ou inconnue signalée');
-ok(str_contains(import_supports($cAng, $csvImp, 1), '0 support(s) ajouté(s)') && (int) val("SELECT COUNT(*) FROM supports WHERE scope = 'formation' AND course_id = ? AND url LIKE '%/AAA/%'", [$cAng]) === 1, 'import de liste : rechargement sans doublon');
-ok(val("SELECT note FROM supports WHERE url LIKE '%/BBB/%'") === 'Collection : Tome A', 'import de liste : collection gardée en note');
 $lstG = []; for ($i = 0; $i < 9; $i++) $lstG[] = ['id' => $i + 900, 'scope' => 'formation', 'title' => 'L' . $i, 'note' => 'Collection : ' . ($i < 5 ? 'Tome A' : 'Tome B'), 'url' => 'https://x.org/' . $i, 'file_path' => null, 'mime' => null, 'size' => 0, 'author_role' => 'admin', 'author_id' => 1, 'created_at' => now_utc()];
 $grp = supports_grouped($lstG);
 ok(substr_count($grp, '<details class="sup-coll">') === 2 && str_contains($grp, '5 livre(s)') && !str_contains($grp, 'Collection : Tome'), 'supports regroupés par collection, repliés');
 ok(!str_contains(supports_grouped(array_slice($lstG, 0, 3)), '<details'), 'moins de 8 supports : liste simple');
-$idA = (int) val("SELECT id FROM supports WHERE url LIKE '%/AAA/%'");
-ok(str_contains($err(fn() => move_supports($cAng, [$idA])), 'Aucun support déplacé'), 'déplacement : déjà dans la formation, rien à faire');
-$otherC = (int) val('SELECT id FROM courses WHERE id <> ? ORDER BY id LIMIT 1', [$cAng]);
-ok(str_contains(move_supports($otherC, [$idA]), '1 support(s) déplacé(s)') && (int) val('SELECT course_id FROM supports WHERE id = ?', [$idA]) === $otherC, 'déplacement : case cochée envoyée vers une autre formation');
-ok(str_contains(move_supports($otherC, [], 'Tome A'), 'déplacé') && (int) val("SELECT COUNT(*) FROM supports WHERE note = 'Collection : Tome A' AND course_id <> ?", [$otherC]) === 0, 'déplacement : collection entière');
 add_support(['scope' => 'eleve', 'enrollment_id' => $eS['id'], 'title' => 'Résumé leçon 1', 'url' => 'https://drive.google.com/x'], 'enseignant', (int) $eS['teacher_id']);
 $sE = row("SELECT * FROM supports WHERE scope = 'eleve' ORDER BY id DESC LIMIT 1");
 $otherFam = (int) val('SELECT id FROM families WHERE id <> ? LIMIT 1', [$eS['family_id']]);
@@ -1996,28 +1986,6 @@ $coId = insert('admins', ['email' => 'co@test.fr', 'name' => 'Co', 'password_has
 rights_reset_cache();
 ok(ticket_visible_cat('lien', $asId2) && !ticket_visible_cat('paiement', $asId2) && ticket_visible_cat('paiement', $coId) && !ticket_visible_cat('devoirs', $coId), 'chaque type de ticket suit les droits du poste (paiement → Comptable, pas l\'Assistante)');
 q('DELETE FROM admins WHERE id IN (?, ?)', [$asId2, $coId]); rights_reset_cache(); $_SESSION['user'] = $svU4;
-
-
-section('Supports proposés par les enseignantes');
-$spT = (int) val('SELECT teacher_id FROM teacher_courses ORDER BY teacher_id LIMIT 1');
-$spC = (int) val('SELECT course_id FROM teacher_courses WHERE teacher_id = ? ORDER BY course_id LIMIT 1', [$spT]);
-$spOther = (int) val('SELECT id FROM courses WHERE id NOT IN (SELECT course_id FROM teacher_courses WHERE teacher_id = ?) ORDER BY id LIMIT 1', [$spT]);
-try { add_support(['scope' => 'proposition', 'course_id' => $spC, 'title' => 'Fiche lettres', 'url' => 'https://exemple.org/fiche'], 'enseignant', $spT); ok(false, 'droits'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'droits'), 'proposition sans la case « droits » refusée'); }
-if ($spOther) { try { add_support(['scope' => 'proposition', 'course_id' => $spOther, 'title' => 'X', 'url' => 'https://exemple.org/x', 'rights' => '1'], 'enseignant', $spT); ok(false, 'formation'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'que vous enseignez'), 'formation non enseignée refusée'); } }
-try { add_support(['scope' => 'formation', 'course_id' => $spC, 'title' => 'Direct', 'url' => 'https://exemple.org/d'], 'enseignant', $spT); ok(false, 'direct'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'administration'), 'l\'enseignante ne peut pas ajouter directement à la bibliothèque'); }
-add_support(['scope' => 'proposition', 'course_id' => $spC, 'title' => 'Fiche lettres', 'url' => 'https://exemple.org/fiche', 'rights' => '1'], 'enseignant', $spT);
-$spId = (int) val("SELECT MAX(id) FROM supports WHERE scope = 'proposition'");
-ok(val('SELECT status FROM supports WHERE id = ?', [$spId]) === 'Proposé' && !val("SELECT COUNT(*) FROM supports WHERE scope = 'formation' AND id = ?", [$spId]), 'proposition en attente, pas encore dans la bibliothèque');
-ok(support_visible(row('SELECT * FROM supports WHERE id = ?', [$spId]), ['role' => 'enseignant', 'id' => $spT]) && !support_visible(row('SELECT * FROM supports WHERE id = ?', [$spId]), ['role' => 'enseignant', 'id' => $spT + 1000]), 'proposition visible par son auteure seulement');
-try { decide_support($spId, false, []); ok(false, 'motif'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'motif'), 'refus sans motif impossible'); }
-decide_support($spId, true, ['title' => 'Fiche des lettres (niveau 1)']);
-$spr = row('SELECT * FROM supports WHERE id = ?', [$spId]);
-ok($spr['scope'] === 'formation' && $spr['status'] === null && $spr['title'] === 'Fiche des lettres (niveau 1)' && str_contains(supports_list([$spr]), 'proposé par'), 'validée : dans la bibliothèque, titre corrigé, nom de l\'auteure affiché');
-try { delete_support($spId, 'enseignant', $spT); ok(false, 'del'); } catch (RuntimeException $ex) { ok(str_contains($ex->getMessage(), 'seule l\'administration'), 'support de la bibliothèque : l\'enseignante ne peut plus le supprimer'); }
-add_support(['scope' => 'proposition', 'course_id' => $spC, 'title' => 'Scan du livre', 'url' => 'https://exemple.org/scan', 'rights' => '1'], 'enseignant', $spT);
-$spId2 = (int) val("SELECT MAX(id) FROM supports WHERE scope = 'proposition'");
-decide_support($spId2, false, ['reason' => 'Livre protégé par droits d\'auteur']);
-ok(val('SELECT status FROM supports WHERE id = ?', [$spId2]) === 'Refusé' && val('SELECT review_note FROM supports WHERE id = ?', [$spId2]) === 'Livre protégé par droits d\'auteur', 'refusée : motif gardé pour l\'enseignante');
 
 
 section('Frais d\'inscription : une seule fois par élève');

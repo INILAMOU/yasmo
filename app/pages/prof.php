@@ -98,9 +98,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             case 'support_del':
                 flash(delete_support((int) post('support_id'), 'enseignant', $tid));
                 break;
-            case 'support_propose_existing':
-                flash(propose_existing_support((int) post('support_id'), $tid, (int) post('course_id'), (bool) post('rights')));
-                redirect(url('prof/supports') . '#proposer');
             case 'enr_zoom':
                 if (!val("SELECT id FROM enrollments WHERE id = ? AND teacher_id = ? AND status = 'Active'", [$id, $tid])) throw new RuntimeException('Élève introuvable.');
                 $m = room_choice_save('enrollments', $id);
@@ -331,10 +328,7 @@ switch ($sub) {
         foreach ($mine as $m) echo '<option value="' . $m['id'] . '"' . ($sel === (int) $m['id'] ? ' selected' : '') . '>' . e($m['sn'] . ' · ' . $m['cn']) . '</option>';
         echo '</select></form>';
         $myCourses = array_intersect_key(array_map(fn($c) => $c['name'], courses()), array_flip(array_map('intval', array_column(rows('SELECT course_id FROM teacher_courses WHERE teacher_id = ?', [$tid]), 'course_id'))));
-        $proposeBtn = fn($x) => ($x['author_role'] === 'enseignant' && (int) $x['author_id'] === $tid && in_array($x['scope'], ['eleve', 'groupe'], true) && $myCourses)
-            ? '<details class="small" style="margin-top:2px"><summary class="muted" style="cursor:pointer">Proposer à la bibliothèque de l\'institut</summary><form method="post" class="form" style="margin-top:4px">' . csrf_field() . '<input type="hidden" name="act" value="support_propose_existing"><input type="hidden" name="support_id" value="' . (int) $x['id'] . '">'
-              . '<label class="f wide">Formation<select name="course_id">' . options_html($myCourses, (int) $x['course_id']) . '</select></label><label class="c wide"><input type="checkbox" name="rights" value="1" required> <span>J\'ai créé ce document, ou il est libre de droits, et j\'accepte que l\'institut l\'utilise.</span></label><div class="wide"><button class="btn small primary">Proposer</button></div></form></details>' : '';
-        if ($cur) echo supports_list(enrollment_supports((int) $cur['id']), fn($x) => $x['author_role'] === 'enseignant' && (int) $x['author_id'] === $tid, 'Aucun support pour cet élève.', $proposeBtn) . '<h3 style="margin-top:14px">Ajouter un support pour ' . e($cur['sn']) . '</h3>' . support_form(['scope' => 'eleve', 'enrollment_id' => $cur['id']], (bool) $cur['group_id']);
+        if ($cur) echo supports_list(enrollment_supports((int) $cur['id']), fn($x) => $x['author_role'] === 'enseignant' && (int) $x['author_id'] === $tid, 'Aucun support pour cet élève.') . '<h3 style="margin-top:14px">Ajouter un support pour ' . e($cur['sn']) . '</h3>' . support_form(['scope' => 'eleve', 'enrollment_id' => $cur['id']], (bool) $cur['group_id']);
         else echo '<p class="muted small" style="margin:0">Choisissez un élève pour voir ou ajouter ses supports.</p>';
         echo '</div><div class="panel"><h3>Bibliothèque de l\'institut</h3>';
         $lib = rows("SELECT s.*, c.name cn FROM supports s JOIN courses c ON c.id = s.course_id JOIN teacher_courses tc ON tc.course_id = s.course_id AND tc.teacher_id = ? WHERE s.scope = 'formation' ORDER BY c.name, s.created_at DESC", [$tid]);
@@ -342,21 +336,6 @@ switch ($sub) {
         foreach ($byC as $cn => $xs) echo '<h4 style="margin:10px 0 4px">' . e($cn) . '</h4>' . supports_grouped($xs);
         if (!$lib) echo '<p class="muted small" style="margin:0">L\'institut n\'a pas encore ajouté de support pour vos formations.</p>';
         echo '</div></div>';
-        // proposer un support à la bibliothèque de l'institut
-        $props = rows("SELECT s.*, c.name cn FROM supports s JOIN courses c ON c.id = s.course_id WHERE s.scope = 'proposition' AND s.author_role = 'enseignant' AND s.author_id = ? ORDER BY s.id DESC", [$tid]);
-        $accepted = (int) val("SELECT COUNT(*) FROM supports WHERE scope = 'formation' AND author_role = 'enseignant' AND author_id = ?", [$tid]);
-        echo '<div class="panel" id="proposer"><h3>Proposer un support à l\'institut</h3><p class="small" style="margin:0 0 8px">Un document que vous avez préparé peut servir à toutes les enseignantes de la formation. L\'administration le relit et, si elle le valide, il entre dans la bibliothèque avec votre nom.' . ($accepted ? ' <b>' . $accepted . ' de vos supports</b> sont déjà dans la bibliothèque, merci !' : '') . '</p>';
-        if ($myCourses) {
-            $f = support_form(['scope' => 'proposition']);
-            $f = str_replace('<label class="f wide">Titre', '<label class="f wide">Formation<select name="course_id" required><option value="">— choisir —</option>' . options_html($myCourses, null) . '</select></label><label class="f wide">Titre', $f);
-            $f = str_replace('<div class="wide"><button class="btn primary">Ajouter le support</button></div>', '<label class="c wide"><input type="checkbox" name="rights" value="1" required> <span>J\'ai créé ce document, ou il est libre de droits, et j\'accepte que l\'institut l\'utilise et le partage avec ses enseignantes.</span></label><p class="small muted wide" style="margin:0">Un livre scanné ou un fichier acheté ne peut pas être partagé sans l\'accord de son éditeur.</p><div class="wide"><button class="btn primary">Proposer à l\'institut</button></div>', $f);
-            echo $f;
-        } else echo '<p class="muted small" style="margin:0">Aucune formation n\'est associée à votre profil.</p>';
-        if ($props) {
-            echo '<h4 style="margin:14px 0 4px">Mes propositions</h4>';
-            echo supports_list($props, fn($x) => true, '', fn($x) => '<small>' . ($x['status'] === 'Refusé' ? '<span class="pill p-warn">non retenu</span> ' . e((string) $x['review_note']) : '<span class="pill p-info">en attente de validation</span>') . ' · ' . e($x['cn']) . '</small>');
-        }
-        echo '</div>';
         break;
     case 'devoirs':
         $mine = rows("SELECT e.*, st.name sn, c.name cn FROM enrollments e JOIN students st ON st.id = e.student_id JOIN courses c ON c.id = e.course_id WHERE e.teacher_id = ? AND e.status = 'Active' ORDER BY st.name", [$tid]);

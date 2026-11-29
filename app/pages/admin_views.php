@@ -20,7 +20,6 @@ function admin_view_dash(): string
         if ($tkUrg) $todo[] = ['var(--bad)', count($tkUrg) . ' ticket(s) urgent(s)', 'Problème de lien ou de connexion signalé pendant un cours.', url('admin/tickets')];
         if ($tkLate) $todo[] = ['var(--warn)', count($tkLate) . ' ticket(s) sans réponse depuis 24 h', implode(' · ', array_map(fn($x) => $x['code'], array_slice($tkLate, 0, 5))), url('admin/tickets')];
     }
-    if (can('supports', 2) && ($nProp = (int) val("SELECT COUNT(*) FROM supports WHERE scope = 'proposition' AND status = 'Proposé'"))) $todo[] = ['var(--info)', $nProp . ' support(s) proposé(s) par les enseignantes', 'À valider pour la bibliothèque de l\'institut.', url('admin/parametres', ['t' => 'supports']) . '#propositions'];
     $noRoom = rows("SELECT DISTINCT t.id, t.name FROM teachers t JOIN enrollments e ON e.teacher_id = t.id AND e.status = 'Active' WHERE t.status = 'Actif' AND (t.zoom_link IS NULL OR t.zoom_link = '') AND (t.meet_link IS NULL OR t.meet_link = '') ORDER BY t.name");
     if ($noRoom) $todo[] = ['var(--warn)', count($noRoom) . ' enseignante(s) sans salle de cours', 'Ni lien Zoom ni lien Google Meet : leurs élèves n\'ont pas de bouton « Rejoindre ». ' . implode(' · ', array_column(array_slice($noRoom, 0, 5), 'name')), url('admin/enseignant', ['id' => $noRoom[0]['id']])];
     if ($new) $todo[] = ['var(--info)', count($new) . ' demande(s) à traiter', 'Créneaux déjà calculés : il reste à choisir et envoyer.', url('admin/demandes')];
@@ -1779,38 +1778,11 @@ function admin_view_parametres(): string
     <?php
     switch ($tab) {
         case 'supports':
-            $props = rows("SELECT * FROM supports WHERE scope = 'proposition' AND status = 'Proposé' ORDER BY id");
-            if ($props): $canDecide = can('supports', 2); ?>
-            <div class="panel" id="propositions" style="border-color:var(--warn)"><h3>Propositions des enseignantes <span class="muted small"><?= count($props) ?></span></h3>
-              <p class="small muted" style="margin:0 0 8px">Ouvrez le document, corrigez si besoin le titre ou la formation, puis validez (il entre dans la bibliothèque, avec le nom de l'enseignante) ou refusez avec un motif. L'enseignante a déclaré avoir les droits sur ce document.</p>
-              <?php foreach ($props as $pp): $href = $pp['file_path'] ? url('fichier', ['sup' => $pp['id']]) : (string) $pp['url']; ?>
-              <div style="border-top:1px solid var(--line,#eee);padding:10px 0">
-                <p style="margin:0 0 6px"><b><?= e($pp['title']) ?></b> · <?= e(teacher_name((int) $pp['author_id'])) ?> · <?= e(courses()[(int) $pp['course_id']]['name'] ?? '—') ?> · <?= e(fdt((string) $pp['created_at'])) ?> <a class="btn small" href="<?= e($href) ?>" target="_blank" rel="noopener">Ouvrir</a></p>
-                <?php if ($pp['note']): ?><p class="small" style="margin:0 0 6px"><?= e($pp['note']) ?></p><?php endif ?>
-                <?php if ($canDecide): ?><form method="post" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="support_decide"><input type="hidden" name="id" value="<?= $pp['id'] ?>">
-                  <label class="f">Titre<input name="title" maxlength="255" value="<?= e($pp['title']) ?>"></label>
-                  <label class="f">Formation<select name="course_id"><?= options_html(array_map(fn($c) => $c['name'], courses()), (int) $pp['course_id']) ?></select></label>
-                  <label class="f wide">Description<input name="note" maxlength="500" value="<?= e((string) $pp['note']) ?>"></label>
-                  <label class="f wide">Motif si refus<input name="reason" maxlength="255" placeholder="Ex. : document protégé par droits d'auteur, qualité insuffisante…"></label>
-                  <div class="wide row"><button class="btn primary small" name="decision" value="ok">Valider et ajouter à la bibliothèque</button><button class="btn small" name="decision" value="no">Refuser</button></div></form><?php endif ?>
-              </div><?php endforeach ?></div>
-            <?php endif;
             $all = rows("SELECT * FROM supports WHERE scope = 'formation' ORDER BY created_at DESC");
             $byC = [];
             foreach ($all as $x) $byC[(int) $x['course_id']][] = $x; ?>
             <div class="panel"><h3>Ajouter un support à une formation</h3><p class="muted small" style="margin:0 0 8px">Livre, programme, fichier PDF, audio ou lien. Visible par les enseignantes qui enseignent cette formation et par l'administration (pas par les familles). Les enseignantes ajoutent elles-mêmes les supports destinés à un élève.</p>
               <?= str_replace('<label class="f wide">Titre', '<label class="f wide">Formation<select name="course_id" required><option value="">—</option>' . options_html(array_map(fn($c) => $c['name'], courses()), null) . '</select></label><label class="f wide">Titre', support_form(['scope' => 'formation'])) ?></div>
-            <div class="panel"><h3>Importer une liste de livres</h3><p class="muted small" style="margin:0 0 8px">Fichier CSV avec les colonnes : collection ; titre ; lien (Drive ou autre) ; formation (facultatif : nom exact de la formation, sinon la formation choisie ci-dessous). Chaque ligne devient un support de la bibliothèque de la formation ; un lien déjà présent est ignoré, vous pouvez donc recharger la même liste sans doublon.</p>
-              <form method="post" enctype="multipart/form-data" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="support_import">
-                <label class="f">Formation par défaut<select name="course_id"><option value="">— (colonne « formation » du fichier)</option><?php foreach (courses() as $cid => $c): ?><option value="<?= $cid ?>"><?= e($c['name']) ?></option><?php endforeach ?></select></label>
-                <label class="f">Fichier de liste (CSV)<input type="file" name="list" accept=".csv,text/csv,text/plain" required></label>
-                <div class="wide"><button class="btn primary">Importer</button></div></form></div>
-            <?php $colls = []; foreach ($all as $x) if (str_starts_with((string) $x['note'], 'Collection : ')) $colls[(int) $x['course_id']][substr($x['note'], 13)] = ($colls[(int) $x['course_id']][substr($x['note'], 13)] ?? 0) + 1; ?>
-            <div class="panel"><h3>Déplacer des supports vers une autre formation</h3><p class="muted small" style="margin:0 0 8px">Cochez des supports dans les listes ci-dessous, ou choisissez une collection entière, puis la formation de destination.</p>
-              <form method="post" id="moveForm" class="form"><?= csrf_field() ?><input type="hidden" name="act" value="support_move">
-                <label class="f">Vers la formation<select name="course_id" required><option value="">—</option><?php foreach (courses() as $cid => $c): ?><option value="<?= $cid ?>"><?= e($c['name']) ?></option><?php endforeach ?></select></label>
-                <label class="f">ou toute une collection<select name="collection"><option value="">— (seulement les cases cochées)</option><?php foreach ($colls as $cid => $list) foreach ($list as $nm => $cnt): ?><option value="<?= e($nm) ?>"><?= e(courses()[$cid]['name'] . ' · ' . $nm . ' (' . $cnt . ')') ?></option><?php endforeach ?></select></label>
-                <div class="wide"><button class="btn primary">Déplacer</button></div></form></div>
             <?php foreach (courses() as $cid => $c): if (empty($byC[$cid])) continue; ?>
             <div class="panel"><h3><?= e($c['name']) ?> <span class="muted small"><?= count($byC[$cid]) ?> support(s)</span></h3><?= supports_grouped($byC[$cid], fn() => true, 'Aucun support pour le moment.', fn($x) => '<label class="small" style="display:block"><input type="checkbox" form="moveForm" name="move[]" value="' . (int) $x['id'] . '"> déplacer</label>') ?></div>
             <?php endforeach ?>

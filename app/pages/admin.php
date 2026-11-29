@@ -390,23 +390,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $fid = (int) val('SELECT family_id FROM students WHERE id = ?', [$sid]);
                 flash(delete_enrollment($id));
                 redirect($fid ? url('admin/famille', ['id' => $fid]) : url('admin/eleves'));
-            case 'support_move':
-                flash(move_supports((int) post('course_id'), (array) ($_POST['move'] ?? []), (string) post('collection', ''), (int) post('from_course') ?: null));
-                redirect(url('admin/parametres', ['t' => 'supports']));
-            case 'support_import':
-                $f = $_FILES['list'] ?? null;
-                if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || $f['size'] > 2 * 1048576) throw new RuntimeException('Joignez le fichier de liste (CSV, 2 Mo au plus).');
-                flash(import_supports((int) post('course_id'), (string) file_get_contents($f['tmp_name']), (int) user()['id']));
-                redirect(url('admin/parametres', ['t' => 'supports']));
             case 'support_add':
                 flash(add_support($_POST, 'admin', (int) user()['id']));
                 break;
             case 'support_del':
                 flash(delete_support((int) post('support_id'), 'admin', (int) user()['id']));
                 break;
-            case 'support_decide':
-                flash(decide_support($id, post('decision') === 'ok', $_POST), post('decision') === 'ok' ? 'ok' : 'info');
-                redirect(url('admin/parametres', ['t' => 'supports']) . '#propositions');
             case 'abs_teacher':
             case 'abs_closure':
                 $res = record_absence(post('act') === 'abs_teacher' ? ABS_ENS : ABS_FERM, (int) post('teacher_id') ?: null, (string) post('from'), (string) post('to'), (string) post('reason'));
