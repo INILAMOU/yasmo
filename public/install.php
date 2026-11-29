@@ -12,7 +12,7 @@ $checks = [
     ['Extension PDO MySQL', extension_loaded('pdo_mysql'), ''],
     ['Extension mbstring', extension_loaded('mbstring'), ''],
     ['Extension fileinfo', extension_loaded('fileinfo'), 'Nécessaire pour vérifier les justificatifs'],
-    ['Extension zip', class_exists('ZipArchive'), 'Nécessaire pour la reprise du fichier .xlsx de la V3'],
+    ['Extension zip', class_exists('ZipArchive'), 'Nécessaire pour importer un fichier .xlsx'],
     ['Extension intl (conseillée)', class_exists('Normalizer'), 'Améliore la comparaison des noms accentués'],
     ['Dossier storage accessible en écriture', is_writable(STORAGE), STORAGE],
 ];

@@ -2080,7 +2080,7 @@ $vars = fn($t) => (preg_match_all('/\{(\w+)\}/', $t, $m) ? array_values(array_un
 $same = true; foreach (MESSAGE_PACKS['neutre']['messages'] as $k => [, $b]) { $a1 = $vars($b); $a2 = $vars(MESSAGE_PACKS['islamique']['messages'][$k][1]); sort($a1); sort($a2); if ($a1 !== $a2) { $same = false; echo "    variables différentes : $k\n"; } }
 ok($same, 'mêmes variables dans les deux jeux');
 ok(!preg_match('/Assalam|Allah|in shaa|Barak|Mou3al|Oustad|السلام/u', implode(' ', array_column(MESSAGE_PACKS['neutre']['messages'], 1)) . json_encode(MESSAGE_PACKS['neutre']['titres'])), 'jeu « Neutre » : aucune formule religieuse');
-ok(MESSAGE_PACKS['islamique']['messages']['affectation'][1] !== '' && str_contains(MESSAGE_PACKS['islamique']['messages']['proposition'][1], 'Barak Allahou fikoum'), 'jeu « Institut islamique » : les messages d\'El Anis');
+ok(MESSAGE_PACKS['islamique']['messages']['affectation'][1] !== '' && str_contains(MESSAGE_PACKS['islamique']['messages']['proposition'][1], 'Barak Allahou fikoum'), 'jeu « Institut islamique » : les messages de l\'institut islamique');
 ok(title_is_male('Mou3alim') && !title_is_male('Mou3alima') && title_is_male('Monsieur') && teacher_titles()[0] === 'Mou3alima', 'titres des enseignants selon le jeu (le / la)');
 
 $t0 = setting('terme_enseignant');
@@ -2112,7 +2112,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(ROOT . '/a
     if (!str_ends_with($f->getFilename(), '.php') || in_array($f->getFilename(), ['schema.php', 'messages.php', 'catalogues.php'], true)) continue;
     foreach (file($f->getPathname()) as $i => $line) if (preg_match('/Paysera|Hamiche|IBAN : LT|Mou3alima|Assalamou|BaridiMob|Nouranya/u', $line)) $codeHits[] = $f->getFilename() . ':' . ($i + 1);
 }
-ok(!$codeHits, 'plus de coordonnées bancaires, titres ou formules propres à El Anis dans le code' . ($codeHits ? ' (' . implode(', ', $codeHits) . ')' : ''));
+ok(!$codeHits, 'plus de coordonnées bancaires, titres ou formules propres à un institut dans le code' . ($codeHits ? ' (' . implode(', ', $codeHits) . ')' : ''));
 ok(!preg_match('/IBAN|Paysera|Hamiche/', (string) file_get_contents(APP . '/schema.php')), 'aucune coordonnée bancaire réelle dans les valeurs de départ');
 
 section('Version standard : assistant et import standard (livraison 3)');
@@ -2147,6 +2147,14 @@ $thrown = ''; try { import_read('eleves', $csv("Nom;Âge\nX;3\n"), 'x.csv'); } c
 ok(str_contains($thrown, 'Colonnes obligatoires absentes') && str_contains($thrown, 'Prénom'), 'fichier sans les bonnes colonnes : message qui dit lesquelles manquent');
 foreach (rows("SELECT e.id FROM enrollments e JOIN students s ON s.id = e.student_id WHERE s.last_name = 'IMPORT'") as $x) q("UPDATE enrollments SET status = 'Terminée' WHERE id = ?", [$x['id']]);
 
+
+section('Traductions : squelette t()');
+ok(t('Enregistrer') === 'Enregistrer' && t('Bonjour {nom}', ['nom' => 'Lea']) === 'Bonjour Lea', 't() : sans traduction, le texte français ; variables remplacées');
+set_setting('langue', 'xx');
+ok(langue() === 'fr', 'langue inconnue : retour au français');
+set_setting('langue', 'en');
+ok(langue() === 'en' && t('Enregistrer') === 'Enregistrer', 'anglais choisi, table vide : texte français (rien ne casse)');
+set_setting('langue', 'fr');
 
 section('Données de démonstration (base séparée)');
 foreach (['demo_check.php'] as $script) {

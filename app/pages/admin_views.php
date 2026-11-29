@@ -1486,7 +1486,7 @@ function admin_view_inscription(): string
         </div></fieldset>
         <fieldset class="fset"><legend>3. Prix et paiement</legend><div class="form">
           <label class="f">Prix du forfait (<?= e(devise_eleves()) ?>)<input name="price" type="number" step="0.01" min="0" placeholder="<?= e(money($price * 8)) ?> au tarif"><small class="muted">Vide = tarif normal</small></label>
-          <label class="f">Raison du prix imposé<input name="price_note" placeholder="Ex. : tarif fratrie, reprise V3…"></label>
+          <label class="f">Raison du prix imposé<input name="price_note" placeholder="Ex. : tarif fratrie, reprise…"></label>
           <label class="f">Déjà payé (<?= e(devise_eleves()) ?>)<input name="amount" type="number" step="0.01" min="0" value="0"></label>
           <label class="f">Mode de paiement<select name="method"><?= options_html(modes_paiement()) ?></select></label>
         </div></fieldset>
@@ -1926,7 +1926,7 @@ function admin_view_parametres(): string
                 <label class="f">Police du texte<select name="police_texte" data-brand="police_texte"><?php foreach (POLICES as $n => $_): ?><option <?= $col('police_texte') === $n ? 'selected' : '' ?>><?= e($n) ?></option><?php endforeach ?></select></label>
                 <div class="wide brand-preview" data-brand-preview>
                   <div class="bp-head"><?= brand_logo_img('logo_carre', '', '') ?><b><?= e(institut()) ?></b><span>Administration</span></div>
-                  <div class="bp-body"><span class="bp-eyebrow">Aperçu</span><h3>Demandes à traiter</h3><p>Texte courant de l'application, avec un <a href="#" onclick="return false">lien</a> et un texte secondaire <span class="bp-muted">plus discret</span>.</p>
+                  <div class="bp-body"><span class="bp-eyebrow">Aperçu</span><h3>Demandes à traiter</h3><p>Texte courant de l'application, avec un <span style="color:var(--accent);text-decoration:underline">lien</span> et un texte secondaire <span class="bp-muted">plus discret</span>.</p>
                     <div class="row"><button type="button" class="btn primary">Valider l'inscription</button><button type="button" class="btn">Annuler</button><span class="pill p-ok">Payé</span></div></div></div>
                 <?php if ($adv): ?><p class="wide muted small" style="margin:0">Votre installation utilise des nuances fines reprises de l'ancienne version. Si vous changez une couleur, elles sont remplacées par des nuances calculées automatiquement à partir de vos 4 couleurs.</p><?php endif ?>
                 <p class="wide muted small" style="margin:0">Les couleurs des boutons et des liens sont ajustées automatiquement si elles ne sont pas assez lisibles sur fond blanc.</p>
@@ -2394,7 +2394,6 @@ function admin_view_importer(): string
         <label class="f">Tapez VIDER pour confirmer<input name="confirm" autocomplete="off" required pattern="VIDER"></label>
         <label class="f">Votre mot de passe<input type="password" name="password" autocomplete="current-password" required></label>
         <div class="wide"><button class="btn danger" data-confirm="Vider définitivement les données de l'application ?">Vider les données</button></div></form></div><?php endif ?>
-    <?php if (setting('reprise_v3', '0') === '1'): ?><p class="muted small"><a href="<?= url('admin/import') ?>">Reprise depuis le classeur V3 (ancienne méthode)</a></p><?php endif ?>
     <?php return ob_get_clean();
 }
 

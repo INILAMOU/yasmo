@@ -112,7 +112,7 @@ function layout(string $title, string $content, array $nav = [], string $current
     <div class="rail-foot"><?= brand_logo_img('logo', 'chip') ?><span class="powered"><img src="assets/yasmo/yasmo-symbole-fonce.svg" alt="" width="14" height="14"> propulsé par <?= PRODUCT_NAME ?></span></div>
   </nav>
   <main><div class="wrap">
-    <?php if (setting('donnees_demo', '0') === '1'): ?><div class="flash demo" role="note"><b>Données de démonstration.</b> Tout est fictif<?= ($u['role'] ?? '') === 'admin' ? ' : avant la mise en service, videz-les dans <a href="' . url('admin/import') . '">Paramètres → Sources des demandes → Ouvrir la reprise</a>' : '' ?>.</div><?php endif ?>
+    <?php if (setting('donnees_demo', '0') === '1'): ?><div class="flash demo" role="note"><b>Données de démonstration.</b> Tout est fictif<?= ($u['role'] ?? '') === 'admin' ? ' : avant la mise en service, videz-les dans <a href="' . url('admin/importer') . '">Paramètres → Sources des demandes → Ouvrir la reprise</a>' : '' ?>.</div><?php endif ?>
     <?php foreach ($flash as [$k, $m]): ?><div class="flash <?= e($k) ?>" role="status"><?= e($m) ?></div><?php endforeach ?>
     <?= $content ?>
   </div></main>

@@ -8,7 +8,7 @@
 const TRUST_DAYS = 90;
 const REAUTH_MINUTES = 15;
 const DEVICE_COOKIE = 'yasmo_dev';
-const SENSITIVE_ACTS = ['admin_add', 'admin_toggle', 'admin_2fa_reset', 'admin_role', 'totp_start', 'totp_confirm', 'maj_config', 'maj_github', 'maj_upload', 'maj_restore', 'data_reset'];
+const SENSITIVE_ACTS = ['admin_add', 'admin_toggle', 'admin_2fa_reset', 'admin_role', 'totp_start', 'totp_confirm', 'data_reset'];
 
 function device_label(): string
 {

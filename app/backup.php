@@ -1,5 +1,5 @@
 <?php
-/* Sauvegarde complète de la base (gzip SQL), gardée 30 jours dans storage/backups. Utilisée par cron.php et avant chaque mise à jour. */
+/* Sauvegarde complète de la base (gzip SQL), gardée 30 jours dans storage/backups. Utilisée par cron.php. */
 function backup_now(): string
 {
     $dir = STORAGE . '/backups';

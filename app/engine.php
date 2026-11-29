@@ -1746,7 +1746,7 @@ function msg_trial(array $t): string
 }
 
 /* ---------- changement d'enseignante ---------- */
-/** Demande d'origine d'une inscription (null pour un élève repris de la V3). */
+/** Demande d'origine d'une inscription (null pour un élève importé). */
 function origin_request(int $eid): ?array
 {
     return row("SELECT * FROM requests WHERE enrollment_id = ? AND kind = 'nouvelle' ORDER BY id LIMIT 1", [$eid]) ?: null;
@@ -2238,7 +2238,7 @@ function update_dispo(int $tid, int $id, int $wd, string $from, string $to): voi
     audit('dispo_modifiee', "ENS #$tid : " . JOURS[$wd] . ' ' . hm($a) . '–' . hm($b));
 }
 
-/* ---------- forfait et créneaux pour une inscription existante (reprise V3, réinscription) ---------- */
+/* ---------- forfait et créneaux pour une inscription existante (import, réinscription) ---------- */
 const MAX_SLOTS = 14;
 const SLOT_DURATIONS = [30, 45, 60, 75, 90, 105, 120];
 /** Durée d'un créneau : la sienne s'il en a une (« duree »), sinon la durée du forfait ou du groupe. */
@@ -3479,10 +3479,10 @@ function msg_absence_decision(array $r): string
     if ($r['who'] === 'enseignante') {
         $t = row('SELECT name FROM teachers WHERE id = ?', [(int) $r['teacher_id']]);
         $who = first_name(['name' => $t['name'] ?? '']);
-        return msg_salut($who) . ",\n\n" . ($ok ? "Votre absence $dates est bien notée. Vos séances de cette période sont reportées et les familles sont prévenues." : "Votre demande d'absence $dates n'a pas pu être acceptée" . ($r['decision_note'] ? ' : ' . $r['decision_note'] : '.')) . "\n\n" . setting('nom_institut', 'Institut El Anis');
+        return msg_salut($who) . ",\n\n" . ($ok ? "Votre absence $dates est bien notée. Vos séances de cette période sont reportées et les familles sont prévenues." : "Votre demande d'absence $dates n'a pas pu être acceptée" . ($r['decision_note'] ? ' : ' . $r['decision_note'] : '.')) . "\n\n" . institut();
     }
     $e = row('SELECT st.name FROM enrollments e JOIN students st ON st.id = e.student_id WHERE e.id = ?', [(int) $r['enrollment_id']]);
-    return msg_salut() . ",\n\n" . ($ok ? "L'absence de " . first_name(['name' => $e['name'] ?? '']) . " $dates est justifiée : la séance est reportée en fin de forfait." : "La justification de l'absence de " . first_name(['name' => $e['name'] ?? '']) . " $dates n'a pas été acceptée" . ($r['decision_note'] ? ' : ' . $r['decision_note'] : '.') . ' La séance reste décomptée.') . "\n\n" . setting('nom_institut', 'Institut El Anis');
+    return msg_salut() . ",\n\n" . ($ok ? "L'absence de " . first_name(['name' => $e['name'] ?? '']) . " $dates est justifiée : la séance est reportée en fin de forfait." : "La justification de l'absence de " . first_name(['name' => $e['name'] ?? '']) . " $dates n'a pas été acceptée" . ($r['decision_note'] ? ' : ' . $r['decision_note'] : '.') . ' La séance reste décomptée.') . "\n\n" . institut();
 }
 function pending_absence_requests(): array
 {

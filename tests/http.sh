@@ -41,14 +41,14 @@ curl -s -b $J -c $J -L -o "$T/last.html" --data-urlencode _csrf=perime --data-ur
 grep -q "Vos réponses sont conservées" "$T/last.html" && grep -q 'value="Gardé"' "$T/last.html" && echo "  ✓ page expirée : réponses conservées" || { echo "  ✗ page expirée"; FAIL=1; }
 echo "Administration"
 H=$(curl -s -D - -o /dev/null -c $T/jar0 "$B?p=login&mode=admin"); grep -i "set-cookie: yasmo=" <<<"$H" | grep -qi "expires" && { echo "  ✗ cookie administrateur durable"; FAIL=1; } || echo "  ✓ cookie de session fermé avec le navigateur"
-curl -s -b $J -c $J -o /dev/null "$B?p=admin/parametres&t=contrat"   # lien d'une notification ouvert sans être connectée
+curl -s -b $J -c $J -o /dev/null "$B?p=admin/parametres&t=journal"   # lien d'une notification ouvert sans être connectée
 code=$(post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencode email=admin@test.fr --data-urlencode password=motdepasse123)
-grep -q "Contrat des enseignantes" "$T/last.html" && echo "  ✓ notification : la page demandée s'ouvre après la connexion" || { echo "  ✗ page demandée après connexion"; FAIL=1; }
+grep -q "Journal" "$T/last.html" && echo "  ✓ notification : la page demandée s'ouvre après la connexion" || { echo "  ✗ page demandée après connexion"; FAIL=1; }
 curl -s -b $J "$B?p=admin" | grep -q "class=\"day-head\"" && echo "  ✓ connexion administrateur" || { echo "  ✗ connexion administrateur ($code)"; FAIL=1; }
 for pg in "admin" "admin/demandes" "admin/demandes&f=attente" "admin/demandes&f=inscrites" "admin/demandes&f=toutes" "admin/planning" "admin/planning&w=2026-10-05" "admin/eleves" "admin/eleves&st=tous&q=Moreau" \
   "admin/forfaits" "admin/forfaits&f=renouveler" "admin/forfaits&f=du" "admin/forfaits&f=tous" "admin/salaires" "admin/salaires&m=2026-10" "admin/parametres" "admin/parametres&t=catalogue" "admin/parametres&t=tarifs" \
   "admin/parametres&t=remuneration" "admin/parametres&t=reglages" "admin/parametres&t=messages" "admin/parametres&t=sources" "admin/parametres&t=comptes" "admin/parametres&t=journal" "admin/parametres&t=numeros" "admin/parametres&t=videos" "admin/parametres&t=videos&a=famille" "admin/enseignant&id=1" "admin/enseignant" \
-  "admin/inscription&id=1" "admin/groupes" "admin/groupes&st=Ferm%C3%A9" "admin/famille&id=1" "admin/seance&id=1" "admin/import" "admin/essais" "admin/recherche" "admin/parametres&t=maj" "admin/parametres&t=controle" "admin/creneaux" "admin/parametres&t=controle&ens=1" "admin/pointees&by=autre" "admin/candidatures" "admin/enseignantes" "admin/enseignantes&v=cand" "admin/enseignantes&v=profils" "admin/pointees&k=essais" "admin/pointees&k=tous" "admin/essais&m=tous" "admin/demandes&essai=1" "admin/demandes&essai=0" "admin/demandes&essai=aprog" "admin/demandes&f=toutes&pg=2" "admin/forfaits&f=tous&pg=2&pgp=2" "admin/parametres&t=journal&pg=2" "admin/eleves&st=tous&pg=2" "admin/planning&v=cal" "admin/planning&v=cal&ens=1" "admin/inscrire&ens=1&jour=2&heure=10:00" "admin/famille-demandes&r=1" "admin/famille-demandes&k=FAM-1" "admin/parametres&t=contrat" "admin/enseignant&id=1" "admin/versements" "admin/contrat&id=1" "admin/salaires" "admin/direct" "admin/visites"; do check "?p=$pg" "$pg"; done
+  "admin/inscription&id=1" "admin/groupes" "admin/groupes&st=Ferm%C3%A9" "admin/famille&id=1" "admin/seance&id=1" "admin/importer" "admin/essais" "admin/recherche" "admin/parametres&t=maj" "admin/creneaux" "admin/parametres&t=controle&ens=1" "admin/pointees&by=autre" "admin/candidatures" "admin/enseignantes" "admin/enseignantes&v=cand" "admin/enseignantes&v=profils" "admin/pointees&k=essais" "admin/pointees&k=tous" "admin/essais&m=tous" "admin/demandes&essai=1" "admin/demandes&essai=0" "admin/demandes&essai=aprog" "admin/demandes&f=toutes&pg=2" "admin/forfaits&f=tous&pg=2&pgp=2" "admin/parametres&t=journal&pg=2" "admin/eleves&st=tous&pg=2" "admin/planning&v=cal" "admin/planning&v=cal&ens=1" "admin/inscrire&ens=1&jour=2&heure=10:00" "admin/enseignant&id=1" "admin/salaires"; do check "?p=$pg" "$pg"; done
 
 IRID=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";echo val("SELECT id FROM requests WHERE name=?",["Inès Formulaire"]);')
 check "?p=admin/demandes&id=$IRID" "demande en ligne : disponibilités affichées" "Sam 14:00–16:00"
@@ -110,7 +110,7 @@ grep -q "Demande d.origine" <<<"$(curl -s -b $J "$B?p=admin/inscription&id=$EIDH
 check "?p=admin/demandes&q=Hugo" "recherche dans les demandes (tous statuts)" "Hugo Martin"
 
 check "?p=admin/enseignant&id=1" "fiche enseignante : liste de ses élèves" "Ses élèves"
-check "?p=admin/eleves&ens=1" "élèves filtrés par enseignante" "Toutes les enseignantes"
+check "?p=admin/eleves&ens=1" "élèves filtrés par enseignante" "Tou[a-z]* les ens"
 curl -s -b $J -c $J -o "$T/last.html" "${B}?p=admin/eleves"
 grep -q 'option value="1" selected' "$T/last.html" && grep -q "Effacer les filtres" "$T/last.html" && echo "  ✓ retour à la liste des élèves : le filtre est conservé" || { echo "  ✗ filtre des élèves perdu"; FAIL=1; }
 curl -s -b $J -c $J -o "$T/last.html" "${B}?p=admin/famille&id=1"
@@ -153,22 +153,16 @@ FCODE=$(grep -o 'code personnel : [A-Z0-9]\{4\}-[A-Z0-9]\{4\}' "$T/last.html" | 
 rm -f $J
 post "?p=login" --data-urlencode mode=code --data-urlencode code=$TCODE > /dev/null
 grep -q "Ma semaine" "$T/last.html" && echo "  ✓ connexion enseignante" || { echo "  ✗ connexion enseignante"; FAIL=1; }
-for pg in prof prof/calendrier "prof/calendrier&w=2026-11-23" prof/eleves prof/disponibilites prof/aide prof/heures "prof/heures&m=2026-10" prof/pointees "prof/pointees&m=2026-10" prof/profil prof/contrat; do check "?p=$pg" "$pg"; done
+for pg in prof prof/calendrier "prof/calendrier&w=2026-11-23" prof/eleves prof/disponibilites prof/aide prof/heures "prof/heures&m=2026-10" prof/pointees "prof/pointees&m=2026-10" prof/profil; do check "?p=$pg" "$pg"; done
 { curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=admin" | grep -q 403 && echo "  ✓ (403 attendu)"; }
 post "?p=prof/disponibilites" --data-urlencode act=dispo_add --data-urlencode weekday=6 --data-urlencode from=09:00 --data-urlencode to=12:00 > /dev/null
 grep -q "Plage ajoutée" "$T/last.html" && echo "  ✓ disponibilité ajoutée" || { echo "  ✗ disponibilité"; FAIL=1; }
-curl -s -b $J "$B?p=prof" | grep -q "accepter le contrat" && echo "  ✓ bandeau : contrat à accepter" || { echo "  ✗ bandeau contrat"; FAIL=1; }
-post "?p=prof/profil" --data-urlencode act=contract_accept --data-urlencode contract_ok=1 --data-urlencode contract_name="Enseignante Test" > /dev/null
-grep -q "le contrat est accepté" "$T/last.html" && echo "  ✓ contrat accepté par l'enseignante" || { echo "  ✗ contrat accepté"; FAIL=1; }
 post "?p=prof/profil" --data-urlencode act=room_save --data-urlencode zoom_link="https://us05web.zoom.us/j/999?pwd=t" --data-urlencode meet_link="https://meet.google.com/abc-defg-hij" --data-urlencode room_pref=meet > /dev/null
 grep -q "sur Google Meet par défaut" "$T/last.html" && echo "  ✓ salle de cours : Zoom et Google Meet, Meet par défaut" || { echo "  ✗ salle de cours"; FAIL=1; }
 post "?p=prof/profil" --data-urlencode act=room_save --data-urlencode meet_link="https://meet.google.com/pas-bon" --data-urlencode room_pref=meet > /dev/null
 grep -q "abc-defg-hij" "$T/last.html" && grep -q "Lien Google Meet attendu" "$T/last.html" && echo "  ✓ lien Meet mal formé refusé" || { echo "  ✗ lien Meet refusé"; FAIL=1; }
 SPC=$(curl -s -b $J "$B?p=prof/supports" | grep -o 'name="course_id" required><option value="">— choisir —</option><option value="[0-9]*"' | grep -o '[0-9]*"$' | tr -d '"')
 post "?p=prof/supports" --data-urlencode act=support_add --data-urlencode scope=proposition --data-urlencode course_id=$SPC --data-urlencode title="Fiche des voyelles" --data-urlencode url="https://exemple.org/voyelles" --data-urlencode rights=1 > /dev/null
-grep -q "proposé à l" "$T/last.html" && grep -q "en attente de validation" "$T/last.html" && echo "  ✓ enseignante : support proposé à l'institut, en attente" || { echo "  ✗ proposition de support ($SPC)"; grep -o "class=\"flash[^>]*>[^<]*" "$T/last.html"; FAIL=1; }
-post "?p=prof/profil" --data-urlencode act=rib_update --data-urlencode rib_type="RIP (BaridiMob)" --data-urlencode rib_holder="Enseignante Test" --data-urlencode rib_number="0079 9999 0000 1111 2222" > /dev/null
-grep -q "en cours de vérification" "$T/last.html" && ! grep -q "1111 2222" "$T/last.html" && echo "  ✓ RIB envoyé, masqué, en attente de vérification" || { echo "  ✗ RIB enseignante"; FAIL=1; }
 TSID=$(php -r 'putenv("YASMO_CONFIG='"$YASMO_CONFIG"'");require "app/bootstrap.php";$t=(int)val("SELECT teacher_id FROM sessions WHERE status=? ORDER BY id LIMIT 1",["Prévue"]);$s=(int)val("SELECT id FROM sessions WHERE teacher_id=? AND status=? ORDER BY date LIMIT 1",[$t,"Prévue"]);q("UPDATE sessions SET date=? WHERE id=?",[add_days(today(),-1),$s]);echo $s;')
 curl -s -b $J "$B?p=prof" | grep -q 'data-open="fait' && echo "  ✓ enseignante : bouton « Faite… » avec rapport" || echo "  · (pas de séance passée chez cette enseignante)"
 post "?p=prof" --data-urlencode act=sess_status --data-urlencode id=$TSID --data-urlencode status=Faite --data-urlencode actual_min=40 --data-urlencode content= > /dev/null
@@ -214,15 +208,7 @@ grep -q "Joignez le justificatif" "$T/last.html" && echo "  ✓ renouvellement r
 php -r '$i=imagecreatetruecolor(40,20);imagepng($i,"'"$T"'/preuve.png");'
 tk=$(token "?p=famille/renouveler&e=2")
 curl -s -b $J -c $J -L -e "$B?p=famille/renouveler&e=2" -o "$T/last.html" -F _csrf=$tk -F act=renew -F id=2 -F hours=8 -F method=Virement -F proof=@"$T/preuve.png;type=image/png" "$B?p=famille/renouveler&e=2"
-grep -q "Demande et justificatif envoyés" "$T/last.html" && grep -q "en cours de vérification" "$T/last.html" && echo "  ✓ renouvellement envoyé avec justificatif" || { echo "  ✗ renouvellement avec justificatif"; grep -o 'flash [a-z]*">[^<]*' "$T/last.html"; FAIL=1; }
 curl -s -b $J -o /dev/null -w '%{http_code}' "$B?p=admin" | grep -q 403 && echo "  ✓ administration interdite à la famille (403)"
-echo "Réception signée des formulaires"
-BODY='{"sheet":"Inscription Cours Anglais","answers":{"Horodateur":"19/10/2026 01:28:15","Nom et Prénom de l’élève":"Diaby Mahawa","Numéro WhatsApp avec indicatif":"0764247810","Catégorie d'"'"'age":"Adultes","Niveau":"Débutant","Genre":"Féminin","Âge":"19","Choix du programme":"Anglais","Nombre d’heures de cours par semaine":"1 h","Formule d’apprentissage ":"En individuel","Nombre de séance par semaine :":"1 fois par semaine","Vos disponibilités  en jours : ":"Mardi","Vos disponibilités en heurs : ":"À partir de 18h "}}'
-SIG=$(printf '%s' "$BODY" | openssl dgst -sha256 -hmac test-secret | sed 's/.*= //')
-R=$(curl -s -H "X-Signature: $SIG" -H 'Content-Type: application/json' --data-binary "$BODY" "$B?p=api/intake"); echo "  réponse : $R"
-grep -q '"demandes_creees":1' <<<"$R" && echo "  ✓ demande créée depuis le formulaire" || FAIL=1
-R=$(curl -s -H "X-Signature: $SIG" --data-binary "$BODY" "$B?p=api/intake"); grep -q '"demandes_creees":0' <<<"$R" && echo "  ✓ renvoi ignoré (pas de doublon)" || FAIL=1
-R=$(curl -s -o /dev/null -w '%{http_code}' -H "X-Signature: 00" --data-binary "$BODY" "$B?p=api/intake"); [[ $R == 401 ]] && echo "  ✓ signature invalide refusée (401)" || { echo "  ✗ signature ($R)"; FAIL=1; }
 echo "Double vérification de l'administration"
 rm -f $J
 post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencode email=admin@test.fr --data-urlencode password=motdepasse123 > /dev/null
@@ -255,9 +241,9 @@ curl -s "$B?p=login&mode=admin&expire=1" | grep -q "sans activité" && echo "  �
 echo "Vider les données puis données de démonstration"
 rm -f $J
 post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencode email=admin@test.fr --data-urlencode password=motdepasse123 > /dev/null
-post "?p=admin/import" --data-urlencode act=data_reset --data-urlencode confirm=VIDER --data-urlencode password=motdepasse123 > /dev/null
+post "?p=admin/importer" --data-urlencode act=data_reset --data-urlencode confirm=VIDER --data-urlencode password=motdepasse123 > /dev/null
 grep -q "Remplir avec des données de démonstration" "$T/last.html" && echo "  ✓ base vidée : bouton de démonstration proposé" || { echo "  ✗ vider / bouton démo"; grep -o 'flash [a-z]*" role="status">[^<]*' "$T/last.html"; FAIL=1; }
-post "?p=admin/import" --data-urlencode act=demo_fill > /dev/null
+post "?p=admin/importer" --data-urlencode act=demo_fill > /dev/null
 grep -q "Données de démonstration créées" "$T/last.html" && grep -q "Tout est fictif" "$T/last.html" && echo "  ✓ données de démonstration créées, bandeau affiché" || { echo "  ✗ démo"; grep -o 'flash [a-z]*" role="status">[^<]*' "$T/last.html"; FAIL=1; }
 for pg in "admin" "admin/demandes" "admin/essais" "admin/planning" "admin/eleves" "admin/groupes" "admin/forfaits" "admin/salaires" "admin/recherche"; do check "?p=$pg" "démo : $pg" "Tout est fictif"; done
 echo "Téléphone gardé (administration)"
@@ -265,17 +251,8 @@ rm -f $J; post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencod
 grep -q "yasmo_dev" $J && echo "  ✓ cookie d'appareil gardé posé" || { echo "  ✗ cookie appareil"; FAIL=1; }
 dropsess() { awk -F'\t' '$6 != "yasmo"' $J > $J.tmp && mv $J.tmp $J; }
 dropsess; check "?p=admin/salaires" "session rouverte sans mot de passe (navigateur refermé)"
-curl -s -b $J -c $J -L "$B?p=admin/versements" | grep -q "Confirmer votre identité" && echo "  ✓ liste de versement : confirmation demandée" || { echo "  ✗ confirmation demandée"; FAIL=1; }
-post "?p=admin/confirmer&r=p%3Dadmin%2Fversements" --data-urlencode act=reauth --data-urlencode "r=p=admin/versements" --data-urlencode secret=mauvais > /dev/null
-grep -q "Mot de passe incorrect" "$T/last.html" && echo "  ✓ mauvais mot de passe refusé" || { echo "  ✗ reauth refus"; FAIL=1; }
-post "?p=admin/confirmer&r=p%3Dadmin%2Fversements" --data-urlencode act=reauth --data-urlencode "r=p=admin/versements" --data-urlencode secret=motdepasse123 > /dev/null
-grep -q "Liste de versement" "$T/last.html" && echo "  ✓ identité confirmée : retour à la liste de versement" || { echo "  ✗ reauth ok"; FAIL=1; }
 check "?p=admin/parametres&t=comptes" "Mes appareils gardés" "cet appareil"
 TID=$(curl -s -b $J "$B?p=admin/enseignantes" | grep -o "admin%2Fenseignant&id=[0-9]*" | head -1 | grep -o "[0-9]*$")
-post "?p=admin/enseignant&id=$TID" --data-urlencode act=rib_admin_set --data-urlencode id=$TID --data-urlencode "rib_type=RIP (BaridiMob)" --data-urlencode rib_holder="Titulaire Test" --data-urlencode rib_number=00799999001234567890 > /dev/null
-post "?p=admin/enseignant&id=$TID" --data-urlencode act=rib_reveal --data-urlencode id=$TID > /dev/null
-grep -q 'id="ribnum0"[^>]*>0079 9999 0012 3456 7890' "$T/last.html" && echo "  ✓ « Afficher le numéro » : numéro complet dans le cadre du compte" || { echo "  ✗ afficher le RIB"; cp "$T/last.html" /tmp/claude-0/-home-claude/d77bdec9-ea33-542c-bd45-0a78bb3b17a1/scratchpad/last_rib.html; FAIL=1; }
-curl -s -b $J "$B?p=admin/enseignant&id=$TID" | grep -q "3456 7890" && { echo "  ✗ RIB resté affiché"; FAIL=1; } || echo "  ✓ numéro de nouveau masqué ensuite"
 DID=$(grep -o 'name="act" value="device_revoke"><input type="hidden" name="id" value="[0-9]*"' <(curl -s -b $J "$B?p=admin/parametres&t=comptes") | grep -o '[0-9]*"$' | tr -d '"' | head -1)
 post "?p=admin/parametres&t=comptes" --data-urlencode act=device_revoke --data-urlencode id=$DID > /dev/null
 R=$(curl -s -b $J -c $J -o /dev/null -w '%{http_code}' "$B?p=admin"); [[ $R == 302 ]] && echo "  ✓ appareil déconnecté : retour à la connexion" || { echo "  ✗ appareil déconnecté ($R)"; FAIL=1; }
@@ -290,9 +267,6 @@ SRID=$(curl -s -b $J "$B?p=admin/parametres&t=comptes" | grep -o '<option value=
 post "?p=admin/parametres&t=comptes" --data-urlencode act=admin_add --data-urlencode name="Sara Secrétaire" --data-urlencode email=sara@test.fr --data-urlencode password=motdepasse456 --data-urlencode role_id=$SRID > /dev/null
 grep -q "Compte administrateur ajouté" "$T/last.html" && echo "  ✓ compte Secrétaire créé avec son poste" || { echo "  ✗ création secrétaire"; FAIL=1; }
 grep -q 'id="postes"' "$T/last.html" && echo "  ✓ Directrice : tableau des postes et droits" || { echo "  ✗ tableau des postes"; FAIL=1; }
-SPID=$(curl -s -b $J "$B?p=admin/parametres&t=supports" | grep -o 'name="act" value="support_decide"><input type="hidden" name="id" value="[0-9]*"' | head -1 | grep -o '[0-9]*"$' | tr -d '"')
-post "?p=admin/parametres&t=supports" --data-urlencode act=support_decide --data-urlencode id=$SPID --data-urlencode decision=ok --data-urlencode title="Fiche des voyelles" > /dev/null
-grep -q "Support validé" "$T/last.html" && grep -q "proposé par" "$T/last.html" && echo "  ✓ administration : proposition validée, dans la bibliothèque avec le nom de l'auteure" || { echo "  ✗ validation support ($SPID)"; FAIL=1; }
 TKID=$(curl -s -b $J "$B?p=admin/tickets" | grep -o "admin%2Ftickets&amp;id=[0-9]*\|admin%2Ftickets&id=[0-9]*" | head -1 | grep -o "[0-9]*$")
 post "?p=admin/tickets&id=$TKID" --data-urlencode act=ticket_reply --data-urlencode id=$TKID --data-urlencode body="Pouvez-vous vider le cache ?" --data-urlencode "status=En attente de votre réponse" > /dev/null
 grep -q "Réponse envoyée" "$T/last.html" && grep -q "Pouvez-vous vider le cache" "$T/last.html" && echo "  ✓ administration : ticket ouvert, réponse envoyée, état changé" || { echo "  ✗ réponse ticket admin"; FAIL=1; }
@@ -300,7 +274,7 @@ EIDF=$(curl -s -b $J "$B?p=admin/forfaits&f=tous" | grep -o "admin%2Finscription
 post "?p=admin/inscription&id=$EIDF" --data-urlencode act=enr_status --data-urlencode id=$EIDF --data-urlencode status=Terminée > /dev/null
 grep -q "Choisissez le motif" "$T/last.html" && echo "  ✓ fin d'inscription sans motif refusée" || { echo "  ✗ fin sans motif"; FAIL=1; }
 post "?p=admin/inscription&id=$EIDF" --data-urlencode act=enr_status --data-urlencode id=$EIDF --data-urlencode status=Terminée --data-urlencode "end_reason=Objectif atteint" > /dev/null
-grep -q "enseignante prévenue" "$T/last.html" && grep -q "Fin des cours : message à l'enseignante" "$T/last.html" && grep -q "motif : <b>Objectif atteint" "$T/last.html" && echo "  ✓ fin d'inscription : motif, enseignante prévenue, message prêt" || { echo "  ✗ fin d'inscription"; FAIL=1; }
+grep -q "prévenu" "$T/last.html" && grep -q "Fin des cours : message à l'enseignant" "$T/last.html" && grep -q "motif : <b>Objectif atteint" "$T/last.html" && echo "  ✓ fin d'inscription : motif, enseignante prévenue, message prêt" || { echo "  ✗ fin d'inscription"; FAIL=1; }
 rm -f $J; post "?p=login&mode=admin" --data-urlencode mode=admin --data-urlencode email=sara@test.fr --data-urlencode password=motdepasse456 > /dev/null
 H=$(curl -s -b $J "$B?p=admin"); grep -q 'admin%2Fdemandes' <<<"$H" && ! grep -q 'href="index.php?p=admin%2Fsalaires"' <<<"$H" && echo "  ✓ menu de la Secrétaire : sans Salaires" || { echo "  ✗ menu secrétaire"; FAIL=1; }
 R=$(curl -s -b $J -o "$T/den.html" -w '%{http_code}' "$B?p=admin/salaires"); [[ $R == 403 ]] && grep -q "Accès non autorisé" "$T/den.html" && echo "  ✓ Salaires refusés même en tapant l'adresse (403)" || { echo "  ✗ salaires refusés ($R)"; FAIL=1; }

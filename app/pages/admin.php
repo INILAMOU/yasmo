@@ -949,7 +949,7 @@ $counts = [
 $nav = [['admin', 'Tableau de bord', 0], ['admin/nouveau', '+ Nouvelle inscription', 0], ['admin/demandes', 'Demandes', $counts['demandes']], ['admin/essais', "Séances d'essai", $counts['essais']], ['admin/planning', 'Planning', $counts['late']], ['admin/pointees', 'Séances pointées', 0], ['admin/tickets', 'Tickets', can('tickets') ? tickets_todo_count() : 0], ['admin/absences', 'Absences et congés', $counts['absreq']], ['admin/creneaux', 'Changements', $counts['slotreq']], ['admin/eleves', 'Élèves', 0], ['admin/groupes', 'Groupes', 0],
     ['admin/forfaits', 'Forfaits et paiements', 0], ['admin/salaires', 'Salaires', 0], ['admin/enseignantes', 'Enseignantes', $counts['cand']], ['admin/parametres', 'Paramètres', 0]];
 $current = 'admin' . ($sub === 'dash' ? '' : '/' . $sub);
-$current = ['admin/saisie' => get('id') ? 'admin/demandes' : 'admin/nouveau', 'admin/inscrire' => 'admin/nouveau', 'admin/recherche' => 'admin/nouveau', 'admin/seance' => 'admin/planning', 'admin/inscription' => 'admin/eleves', 'admin/famille' => 'admin/eleves', 'admin/enseignant' => 'admin/enseignantes', 'admin/candidatures' => 'admin/enseignantes', 'admin/import' => 'admin/parametres'][$current] ?? $current;
+$current = ['admin/saisie' => get('id') ? 'admin/demandes' : 'admin/nouveau', 'admin/inscrire' => 'admin/nouveau', 'admin/recherche' => 'admin/nouveau', 'admin/seance' => 'admin/planning', 'admin/inscription' => 'admin/eleves', 'admin/famille' => 'admin/eleves', 'admin/enseignant' => 'admin/enseignantes', 'admin/candidatures' => 'admin/enseignantes'][$current] ?? $current;
 
 require APP . '/pages/admin_views.php';
 $fn = 'admin_view_' . str_replace('-', '_', $sub);
