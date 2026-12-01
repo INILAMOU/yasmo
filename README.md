@@ -33,3 +33,7 @@ Le dépôt ne contient jamais `config.php` ni les données (`storage/`).
 ## Marque
 
 `docs/marque/CHARTE.md` et `tokens.json` ; fichiers dans `public/assets/yasmo/`, à utiliser tels quels.
+
+## Plusieurs instituts
+
+Une base de données par institut, un même code, une adresse par institut (`nom.votredomaine.com`) : voir `docs/multi-instituts.md`. Sans `central.php`, l'application fonctionne comme avant, pour un seul institut.

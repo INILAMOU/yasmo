@@ -1,5 +1,6 @@
 # Jamais dans le dépôt : configuration (mots de passe, clés) et données de l'institut
 config.php
+/central.php
 storage/*
 !storage/.htaccess
 *.zip

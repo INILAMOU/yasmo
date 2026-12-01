@@ -3,9 +3,11 @@ declare(strict_types=1);
 
 define('ROOT', dirname(__DIR__));
 define('APP', ROOT . '/app');
-define('STORAGE', getenv('YASMO_STORAGE') ?: ROOT . '/storage');
+require APP . '/tenant.php';
+tenant_early_boot();   // mode « plusieurs instituts » : choisit l'institut selon l'adresse, avant de fixer le dossier de fichiers
+define('STORAGE', tenant_storage() ?? (getenv('YASMO_STORAGE') ?: ROOT . '/storage'));
 const PRODUCT_NAME = 'Yasmo';        // le logiciel ; le nom de l'institut est un réglage (institut())
-const APP_VERSION = '2026.11.29.2';   // numéro de version du produit, augmenté à chaque livraison
+const APP_VERSION = '2026.12.2.1';   // numéro de version du produit, augmenté à chaque livraison
 date_default_timezone_set('UTC');   // remplacé par le fuseau de l'institut dès que la base est lisible (apply_timezone)
 mb_internal_encoding('UTF-8');
 
@@ -34,6 +36,7 @@ function db(): PDO
 {
     static $pdo = null;
     if ($pdo) return $pdo;
+    if (tenant_mode() === 'multi' && !tenant()) throw new LogicException('Aucun institut ouvert : la base ne peut pas être choisie.');
     $c = config('db');
     if (($c['driver'] ?? 'mysql') === 'sqlite') {
         $pdo = new PDO('sqlite:' . $c['path']);
@@ -109,8 +112,10 @@ function tx(callable $fn)
 function setting(string $k, $default = null)
 {
     if (!isset($GLOBALS['__settings'])) {
-        $GLOBALS['__settings'] = [];
-        foreach (rows('SELECT k, v FROM settings') as $r) $GLOBALS['__settings'][$r['k']] = $r['v'];
+        // Construit à part puis mémorisé : si la base est illisible, on ne garde pas des réglages vides qui feraient passer l'institut pour « à jour ».
+        $all = [];
+        foreach (rows('SELECT k, v FROM settings') as $r) $all[$r['k']] = $r['v'];
+        $GLOBALS['__settings'] = $all;
     }
     return $GLOBALS['__settings'][$k] ?? $default;
 }
@@ -266,7 +271,8 @@ function start_session(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) return;
     $secure = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-    session_name('yasmo');
+    $tn = tenant();
+    session_name($tn ? 'ym' . preg_replace('/[^a-z0-9]/', '', $tn['slug']) : 'yasmo');
     // Cookie de session « navigateur » : il disparaît à la fermeture du navigateur.
     // Les enseignants et les familles reçoivent ensuite un cookie durable (voir keep_session()).
     session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $secure, 'httponly' => true, 'samesite' => 'Lax']);
@@ -275,6 +281,11 @@ function start_session(): void
     if (!is_dir($dir)) @mkdir($dir, 0700, true);
     if (is_dir($dir) && is_writable($dir)) session_save_path($dir);
     session_start();
+    // Défense en plus des cookies séparés par adresse : une session ouverte pour un institut n'est jamais acceptée par un autre.
+    if ($tn) {
+        if (($_SESSION['__tenant'] ?? $tn['slug']) !== $tn['slug']) { $_SESSION = []; session_regenerate_id(true); }
+        $_SESSION['__tenant'] = $tn['slug'];
+    }
 }
 
 require APP . '/schema.php';

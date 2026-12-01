@@ -12,7 +12,7 @@ set_exception_handler(function (Throwable $e) {
     echo config('debug') ? '<pre>' . e((string) $e) . '</pre>' : 'Une erreur est survenue. Elle a été enregistrée ; réessayez ou contactez l\'administration.';
 });
 
-migrate();
+if (tenant_mode() === 'multi') schema_gate(); else migrate();   // plusieurs instituts : la mise à jour se fait par « php bin/yesmou.php migrer »
 $p = (string) ($_GET['p'] ?? '');
 // Logo et icône de l'institut : publics, sans session (ils s'affichent aussi sur la connexion et le formulaire).
 if ($p === 'manifest') { require APP . '/pages/manifest.php'; exit; }

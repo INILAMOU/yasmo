@@ -8,6 +8,7 @@
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Réservé aux tâches planifiées.'); }
 require __DIR__ . '/app/bootstrap.php';
+if (tenant_mode() === 'multi' && !tenant()) { require_once APP . '/central.php'; exit(cron_orchestrate($argv)); }   // plusieurs instituts : un processus par institut actif
 if (!installed()) exit("Application non installée.\n");
 
 // « php cron.php rappels » (toutes les 5 minutes) : rappels de cours sur les téléphones, puis on s'arrête.

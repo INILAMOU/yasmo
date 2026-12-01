@@ -4,6 +4,7 @@ declare(strict_types=1);
 $root = is_file(__DIR__ . '/../app/bootstrap.php') ? dirname(__DIR__) : __DIR__;
 require $root . '/app/bootstrap.php';
 header('Content-Type: text/html; charset=utf-8');
+if (tenant_mode() === 'multi') { http_response_code(404); exit; }   // plusieurs instituts : ils se créent avec bin/yesmou.php
 
 if (installed()) { echo 'Application déjà installée. Pour réinstaller, supprimez storage/installed.lock (vos données restent dans la base).'; exit; }
 
