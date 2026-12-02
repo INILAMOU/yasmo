@@ -150,7 +150,7 @@ function tenant_early_boot(): void
         if ($cli) { fwrite(STDERR, 'Base centrale inaccessible : ' . $e->getMessage() . "\n"); exit(2); }
         tenant_refuse(503);
     }
-    if (!$row || $row['status'] === 'supprime') {
+    if (!$row || in_array($row['status'], ['supprime', 'purge'], true)) {
         if ($cli) { fwrite(STDERR, "Institut inconnu : $slug\n"); exit(2); }
         tenant_refuse(404);
     }

@@ -32,6 +32,15 @@ switch ($cmd) {
         echo implode('|', array_map('basename', glob(STORAGE . '/justificatifs/*/*') ?: [])) . "\n"; break;
     case 'sauvegardes':
         echo count(glob(STORAGE . '/backups/yasmo-*.sql.gz') ?: []) . "\n"; break;
+    case 'supprimer-familles':
+        q('DELETE FROM families'); echo "ok\n"; break;
+    case 'ecrire-fichier':    // nom, contenu : dans les justificatifs de cet institut
+        @mkdir(STORAGE . '/justificatifs/2026-12', 0750, true);
+        file_put_contents(STORAGE . '/justificatifs/2026-12/' . $argv[2], $argv[3]); echo "ok\n"; break;
+    case 'lire-fichier':
+        $p = STORAGE . '/justificatifs/2026-12/' . $argv[2]; echo is_file($p) ? file_get_contents($p) : 'ABSENT'; echo "\n"; break;
+    case 'supprimer-fichier':
+        @unlink(STORAGE . '/justificatifs/2026-12/' . $argv[2]); echo "ok\n"; break;
     default:
         fwrite(STDERR, "commande inconnue\n"); exit(2);
 }
