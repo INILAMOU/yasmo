@@ -43,16 +43,21 @@ function tenant_storage(): ?string
 }
 function tenant_storage_root(): string { return rtrim((string) (central_config('storage_root') ?: dirname(__DIR__) . '/storage'), '/'); }
 
-/* ---------- sceau : chiffrement avec une clé donnée (format identique à crypto.php) ---------- */
+/* ---------- sceau : chiffrement avec une clé donnée (format identique à crypto.php) ----------
+   Format « o1: » (AES-256-GCM, openssl) par défaut : openssl est présent partout, y compris dans le PHP du site web des hébergements mutualisés,
+   où l'extension sodium peut manquer alors qu'elle existe en ligne de commande. Le format « s1: » (sodium) reste lisible là où sodium existe. */
 function seal(string $plain, string $key): string
 {
+    if (function_exists('openssl_encrypt') && in_array('aes-256-gcm', openssl_get_cipher_methods(), true)) {
+        $iv = random_bytes(12); $tag = '';
+        $c = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        if ($c !== false) return 'o1:' . base64_encode($iv . $tag . $c);
+    }
     if (function_exists('sodium_crypto_secretbox')) {
         $n = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
         return 's1:' . base64_encode($n . sodium_crypto_secretbox($plain, $n, $key));
     }
-    $iv = random_bytes(12); $tag = '';
-    $c = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
-    return 'o1:' . base64_encode($iv . $tag . $c);
+    throw new RuntimeException("Aucune extension de chiffrement (openssl ou sodium) n'est disponible dans ce PHP.");
 }
 function unseal(?string $enc, string $key): string
 {
@@ -66,6 +71,8 @@ function unseal(?string $enc, string $key): string
     if (str_starts_with($enc, 'o1:')) return (string) openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
     return '';
 }
+/** Vrai si la valeur est au format sodium alors que sodium manque dans ce PHP (illisible ici, lisible ailleurs). */
+function seal_needs_sodium(?string $enc): bool { return is_string($enc) && str_starts_with($enc, 's1:') && !function_exists('sodium_crypto_secretbox_open'); }
 /** Clé maître : protège les mots de passe de bases et les clés des instituts dans la base centrale. Elle vit dans central.php, nulle part ailleurs. */
 function central_master_key(): string
 {
@@ -173,7 +180,11 @@ function tenant_boot(array $row): void
         ? ['driver' => 'sqlite', 'path' => $row['db_name']]
         : ['driver' => 'mysql', 'host' => $row['db_host'] ?: 'localhost', 'name' => $row['db_name'], 'user' => $row['db_user'], 'password' => unseal((string) $row['db_pass_enc'], $mk)];
     $key = unseal((string) $row['app_key_enc'], $mk);
-    if ($key === '') throw new RuntimeException("Clé de l'institut {$row['slug']} illisible : la clé maître de central.php a-t-elle changé ?");
+    if ($key === '') {
+        if (seal_needs_sodium((string) $row['app_key_enc']) || seal_needs_sodium((string) $row['db_pass_enc']))
+            throw new RuntimeException("Clé de l'institut {$row['slug']} chiffrée au format sodium, absent de ce PHP : lancez « php bin/yesmou.php central:recoder » en ligne de commande.");
+        throw new RuntimeException("Clé de l'institut {$row['slug']} illisible : la clé maître de central.php a-t-elle changé ?");
+    }
     $GLOBALS['__cfg'] = ['db' => $db, 'url' => (central_config('scheme') ?: 'https') . '://' . $row['slug'] . '.' . central_config('domain'), 'app_key' => $key, 'debug' => false, 'tenant' => $row['slug']];
     $GLOBALS['__tenant'] = ['id' => (int) $row['id'], 'slug' => $row['slug'], 'nom' => $row['nom'], 'status' => $row['status'], 'plan' => $row['plan'] ?? null,
         'limites' => json_decode((string) ($row['limites'] ?? ''), true) ?: [], 'flags' => json_decode((string) ($row['flags'] ?? ''), true) ?: []];

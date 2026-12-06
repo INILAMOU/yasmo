@@ -41,6 +41,7 @@ try {
         out("Commandes (mode « plusieurs instituts ») :");
         out("  central:cle                       affiche une nouvelle clé maître à copier dans central.php");
         out("  central:installer                 crée les tables de la base centrale");
+        out("  central:recoder                   re-chiffre les clés des instituts au format openssl (lisible partout)");
         out("  institut:lister                   liste les instituts");
         out("  institut:creer --slug=nom --nom=\"Nom de l'institut\" --db-name=… --db-user=… [--db-host=localhost] [--db-pass-env=VARIABLE]");
         out("                 --admin-email=… --admin-nom=… --devise=… [--fuseau=Europe/Paris] [--catalogue=vide] [--pack=neutre]");
@@ -66,6 +67,25 @@ try {
         central_install();
         out('Base centrale prête.');
         exit(0);
+    }
+
+    if ($cmd === 'central:recoder') {              // clés enregistrées au format sodium → format openssl, lisible aussi par le PHP du site web
+        $mk = central_master_key(); $n = 0; $bad = 0;
+        foreach (central_instituts() as $r) {
+            if (in_array($r['status'], ['purge'], true)) continue;
+            $upd = [];
+            foreach (['db_pass_enc', 'app_key_enc'] as $col) {
+                $enc = (string) $r[$col];
+                if ($enc === '' || !str_starts_with($enc, 's1:')) continue;
+                $plain = unseal($enc, $mk);
+                if ($plain === '') { out("ÉCHEC  {$r['slug']} : $col illisible (clé maître modifiée, ou sodium absent ici)"); $bad++; continue 2; }
+                $upd[$col] = seal($plain, $mk);
+            }
+            foreach ($upd as $col => $val) cq("UPDATE instituts SET $col = ?, updated_at = ? WHERE slug = ?", [$val, gmdate('Y-m-d H:i:s'), $r['slug']]);
+            if ($upd) { $n++; out("OK     {$r['slug']} : " . implode(', ', array_keys($upd)) . ' re-chiffré(s)'); central_audit('recodage', $r['slug'], implode(',', array_keys($upd))); }
+        }
+        out($bad ? "$bad institut(s) en échec." : ($n ? "$n institut(s) recodé(s)." : 'Rien à recoder : tout est déjà au format openssl.'));
+        exit($bad ? 1 : 0);
     }
 
     if ($cmd === 'institut:lister') {

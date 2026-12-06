@@ -38,6 +38,7 @@ Le nom d'adresse (`--slug`) : 2 à 30 caractères, lettres minuscules, chiffres,
 | `php bin/yesmou.php institut:lister` | liste les instituts et leur état |
 | `php bin/yesmou.php institut:suspendre nom` | l'institut affiche « service indisponible » |
 | `php bin/yesmou.php institut:reactiver nom` | le remet en service |
+| `php bin/yesmou.php central:recoder` | re-chiffre les clés des instituts créés par une ancienne version (format sodium) au format openssl, lisible aussi par le PHP du site web. Sans effet si tout est déjà au bon format. |
 | `php bin/yesmou.php migrer` | met à jour la base de chaque institut, un par un, avec un compte rendu ; s'arrête au premier échec |
 | `php bin/yesmou.php migrer --continuer` | continue malgré un échec |
 | `php bin/yesmou.php migrer --institut=nom` | un seul institut |

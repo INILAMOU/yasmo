@@ -118,5 +118,20 @@ $Y institut:reactiver beta > /dev/null
 $Y migrer > /dev/null; ok $? "tout est à jour à la fin"
 [[ $(P alpha noms-familles) == "Famille Alpha" && $(P beta noms-familles) == "Famille Beta" ]]; ok $? "après pannes et réparations, les données de chaque institut sont intactes"
 
+echo; echo "Chiffrement lisible partout (PHP du site web sans sodium)"
+NOSOD="-d disable_functions=sodium_crypto_secretbox,sodium_crypto_secretbox_open"
+PNS() { local s=$1; shift; YESMOU_INSTITUT=$s php $NOSOD tests/multi_probe.php "$@"; }
+php -r 'require "app/tenant.php"; echo substr(seal("x", random_bytes(32)), 0, 3);' | grep -q '^o1:'; ok $? "nouveaux chiffrements au format openssl (o1), lisible par tous les PHP"
+KB=$(P beta cle)
+# un institut créé par une ancienne version : clés au format sodium (s1)
+php -r 'require "app/tenant.php"; $mk=hex2bin(trim(shell_exec("grep -o \"master_key.*\" '$T'/central.php | grep -o \"[0-9a-f]\\{64\\}\""))); $p=new PDO("sqlite:'$T'/central.sqlite"); $r=$p->query("select app_key_enc from instituts where slug=\"beta\"")->fetchColumn(); $plain=unseal($r,$mk); $n=random_bytes(24); $s1="s1:".base64_encode($n.sodium_crypto_secretbox($plain,$n,$mk)); $p->prepare("update instituts set app_key_enc=? where slug=\"beta\"")->execute([$s1]);'
+[[ $(SQ "select substr(app_key_enc,1,3) from instituts where slug='beta'" 2>/dev/null || php -r '$p=new PDO("sqlite:'$T'/central.sqlite"); echo $p->query("select substr(app_key_enc,1,3) from instituts where slug=\"beta\"")->fetchColumn();') == "s1:" ]]; ok $? "(préparation) clé de beta au format sodium"
+[[ $(P beta cle) == "$KB" ]]; ok $? "avec sodium, beta se lit toujours"
+PNS beta nom > $T/ns.txt 2>&1; [[ $? != 0 ]] && grep -q "central:recoder" $T/ns.txt; ok $? "PHP sans sodium : refus clair, qui indique la commande à lancer (central:recoder)"
+$Y central:recoder | grep -q "OK     beta"; ok $? "central:recoder re-chiffre la clé de beta"
+[[ $(PNS beta cle) == "$KB" && $(PNS beta nom) == "Institut Beta" ]]; ok $? "PHP sans sodium : beta se lit, avec la même clé qu'avant (aucune donnée perdue)"
+[[ $(PNS alpha nom) == "Institut Alpha" ]]; ok $? "PHP sans sodium : alpha aussi"
+$Y central:recoder | grep -q "Rien à recoder"; ok $? "central:recoder est sans effet la deuxième fois"
+
 echo
 if [[ $FAIL == 0 ]]; then echo "Tous les tests « plusieurs instituts » passent ($N)"; else echo "Des tests « plusieurs instituts » échouent"; exit 1; fi

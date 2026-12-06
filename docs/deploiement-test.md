@@ -14,6 +14,10 @@ Remplacez `yesmou95` par votre identifiant cPanel si besoin (il apparaît dans l
    `/opt/cpanel/ea-php82/root/usr/bin/php -m | grep -i -E "pdo_mysql|zip|mbstring|sodium|openssl|gd|curl"`  
    Il faut au moins `pdo_mysql`, `zip`, `mbstring`. (`sodium` ou `openssl` : l'un des deux.)
 
+**Attention : le PHP du terminal et celui du site web ne sont pas toujours identiques** (extensions différentes). Après l'étape 6, si le site affiche une erreur 500, créez temporairement `~/yesmou/public/diag.php` contenant `<?php ini_set("display_errors","1"); error_reporting(-1); require __DIR__."/index.php";` pour voir l'erreur, **puis supprimez-le aussitôt**.
+
+**Dans le terminal cPanel, désactivez d'abord le collage « protégé »** (sinon des caractères parasites `^[[200~` et `~` s'ajoutent aux lignes collées) : tapez à la main `bind 'set enable-bracketed-paste off'`.
+
 ## 2. Mettre le code sur le serveur
 
 1. cPanel → **Gestionnaire de fichiers**, dossier `/home/yesmou95/` (la racine de votre compte, **pas** `public_html`).
