@@ -19,7 +19,7 @@ const POLICES = [
     'Merriweather' => ['400;700;900', 'serif'], 'Amiri' => ['400;700', 'serif'],
 ];
 /** Valeurs exactes de la charte Yesmou : utilisées telles quelles tant que l'institut garde les 4 couleurs de départ. */
-const BRAND_CHARTE = ['brun-2' => '#147A5A', 'sable-clair' => '#E3F2EC', 'line' => '#E4DFD3', 'soft' => '#F4F1E8', 'muted' => '#58665F', 'focus' => '#178A66', 'accent-ink' => '#FAF8F3'];
+const BRAND_CHARTE = ['brun-2' => '#147A5A', 'sable-clair' => '#E3F2EC', 'line' => '#E4DFD3', 'soft' => '#EFF3EC', 'muted' => '#58665F', 'focus' => '#178A66', 'accent-ink' => '#FAF8F3'];
 /** Variables CSS calculées (et qu'on peut fixer une à une dans « couleurs_avancees »). */
 const BRAND_VARS = ['brun', 'brun-2', 'sable', 'sable-clair', 'bg', 'surface', 'ink', 'muted', 'line', 'soft', 'accent', 'accent-ink', 'focus', 'henne', 'henne-bg', 'henne-ink'];
 
