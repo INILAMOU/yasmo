@@ -716,14 +716,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             case 'identity_colors':
                 $changed = false;
-                foreach (['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond'] as $k) {
+                foreach (['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond', 'couleur_accent', 'couleur_accent_fond'] as $k) {
                     $v = strtoupper((string) post($k));
-                    if (!hex_ok($v)) throw new RuntimeException('Couleur invalide : écrivez-la sous la forme #1F6F5C.');
+                    if (!hex_ok($v)) throw new RuntimeException('Couleur invalide : écrivez-la sous la forme #0F4C45.');
                     if ($v !== brand_setting($k)) { set_setting($k, $v); $changed = true; }
                 }
                 foreach (['police_titres', 'police_texte'] as $k) if (isset(POLICES[(string) post($k)])) set_setting($k, (string) post($k));
                 if ($changed) set_setting('couleurs_avancees', '');   // les nuances sont recalculées à partir des nouvelles couleurs
-                audit('identite_couleurs', json_encode(array_map('brand_setting', ['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond', 'police_titres', 'police_texte'])));
+                audit('identite_couleurs', json_encode(array_map('brand_setting', ['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond', 'couleur_accent', 'couleur_accent_fond', 'police_titres', 'police_texte'])));
                 flash('Couleurs et polices enregistrées.');
                 break;
             case 'identity_region':
@@ -750,7 +750,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         set_setting('site_web', $sw);
                         foreach (['logo', 'logo_carre'] as $k) brand_store_upload($k, $k);
                         $changed = false;
-                        foreach (['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond'] as $k) { $v = strtoupper((string) post($k)); if (hex_ok($v) && $v !== brand_setting($k)) { set_setting($k, $v); $changed = true; } }
+                        foreach (['couleur_principale', 'couleur_secondaire', 'couleur_texte', 'couleur_fond', 'couleur_accent', 'couleur_accent_fond'] as $k) { $v = strtoupper((string) post($k)); if (hex_ok($v) && $v !== brand_setting($k)) { set_setting($k, $v); $changed = true; } }
                         if ($changed) set_setting('couleurs_avancees', '');
                         foreach (['police_titres', 'police_texte'] as $k) if (isset(POLICES[(string) post($k)])) set_setting($k, (string) post($k));
                         break;

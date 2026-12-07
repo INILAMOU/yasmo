@@ -7,7 +7,7 @@ const BRAND_MAX_BYTES = 1048576;               // 1 Mo par image
 const BRAND_MIMES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
 
 /** Couleurs de départ d'une nouvelle installation : charte Yesmou (vert profond, émeraude, crème). Modifiables dans Paramètres → Identité. */
-const BRAND_DEFAUT = ['couleur_principale' => '#0F4C45', 'couleur_secondaire' => '#1FA37A', 'couleur_texte' => '#0F4C45', 'couleur_fond' => '#FAF8F3',
+const BRAND_DEFAUT = ['couleur_principale' => '#0F4C45', 'couleur_secondaire' => '#1FA37A', 'couleur_texte' => '#0F4C45', 'couleur_fond' => '#FAF8F3', 'couleur_accent' => '#E2B04A', 'couleur_accent_fond' => '#FBF1DC',
     'police_titres' => 'Poppins', 'police_texte' => 'Inter'];
 
 /** Polices proposées (Google Fonts) : nom → [graisses à charger, famille de secours]. */
@@ -21,7 +21,7 @@ const POLICES = [
 /** Valeurs exactes de la charte Yesmou : utilisées telles quelles tant que l'institut garde les 4 couleurs de départ. */
 const BRAND_CHARTE = ['brun-2' => '#147A5A', 'sable-clair' => '#E3F2EC', 'line' => '#E4DFD3', 'soft' => '#F4F1E8', 'muted' => '#58665F', 'focus' => '#178A66', 'accent-ink' => '#FAF8F3'];
 /** Variables CSS calculées (et qu'on peut fixer une à une dans « couleurs_avancees »). */
-const BRAND_VARS = ['brun', 'brun-2', 'sable', 'sable-clair', 'bg', 'surface', 'ink', 'muted', 'line', 'soft', 'accent', 'accent-ink', 'focus'];
+const BRAND_VARS = ['brun', 'brun-2', 'sable', 'sable-clair', 'bg', 'surface', 'ink', 'muted', 'line', 'soft', 'accent', 'accent-ink', 'focus', 'henne', 'henne-bg', 'henne-ink'];
 
 /* ---------- couleurs ---------- */
 function hex_ok(?string $h): bool { return (bool) preg_match('/^#[0-9a-f]{6}$/i', (string) $h); }
@@ -62,7 +62,8 @@ function brand_setting(string $k): string
 /** Valeurs des variables CSS de l'interface, à partir des 4 couleurs de base (+ réglages fins éventuels). */
 function brand_tokens(?array $base = null): array
 {
-    $b = $base ?? ['p' => brand_setting('couleur_principale'), 's' => brand_setting('couleur_secondaire'), 't' => brand_setting('couleur_texte'), 'f' => brand_setting('couleur_fond')];
+    $b = $base ?? ['p' => brand_setting('couleur_principale'), 's' => brand_setting('couleur_secondaire'), 't' => brand_setting('couleur_texte'), 'f' => brand_setting('couleur_fond'),
+        'a' => brand_setting('couleur_accent'), 'af' => brand_setting('couleur_accent_fond')];
     $white = '#FFFFFF';
     $accent = ensure_contrast($b['p'], $white, 4.5, $b['t']);           // liens et boutons lisibles sur blanc
     $tok = [
@@ -70,7 +71,9 @@ function brand_tokens(?array $base = null): array
         'bg' => $b['f'], 'surface' => $white, 'ink' => ensure_contrast($b['t'], $b['f'], 7, '#000000'),
         'muted' => ensure_contrast(mix($b['t'], $accent, 0.5), $white, 4.5, $b['t']), 'line' => mix($b['s'], $white, 0.75), 'soft' => mix($b['f'], $white, 0.5),
         'accent' => $accent, 'accent-ink' => contrast($accent, $white) >= 4.5 ? $white : '#111111', 'focus' => $b['s'],
+        'henne' => $b['a'] ?? BRAND_DEFAUT['couleur_accent'], 'henne-bg' => $b['af'] ?? BRAND_DEFAUT['couleur_accent_fond'],
     ];
+    $tok['henne-ink'] = contrast($tok['henne'], $b['t']) >= 4.5 ? $b['t'] : (contrast($tok['henne'], '#000000') >= 4.5 ? '#000000' : '#FFFFFF');   // texte posé sur la couleur d'accent
     if (strtoupper($b['p'] . $b['s'] . $b['t'] . $b['f']) === strtoupper(BRAND_DEFAUT['couleur_principale'] . BRAND_DEFAUT['couleur_secondaire'] . BRAND_DEFAUT['couleur_texte'] . BRAND_DEFAUT['couleur_fond'])) $tok = BRAND_CHARTE + $tok;
     if ($base === null) {
         $adv = json_decode((string) setting('couleurs_avancees', ''), true);

@@ -366,3 +366,36 @@ document.addEventListener('change', async e => {
   }
   if (changed) inp.files = out.files;
 });
+
+// Identité : nuancier ↔ code couleur, aperçu en direct, « Remettre les couleurs Yesmou ».
+(() => {
+  const form = document.querySelector('[data-brand-form]'); if (!form) return;
+  const prev = form.querySelector('[data-brand-preview]');
+  const MAP = { couleur_principale: ['--accent', '--sable-clair'], couleur_secondaire: ['--sable'], couleur_texte: ['--ink', '--brun'], couleur_fond: ['--bg'], couleur_accent: ['--henne'], couleur_accent_fond: ['--henne-bg'] };
+  const ok = v => /^#[0-9a-f]{6}$/i.test(v);
+  const apply = () => {
+    if (!prev) return;
+    for (const [k, vars] of Object.entries(MAP)) {
+      const t = form.querySelector('[name="' + k + '"]'); if (!t || !ok(t.value)) continue;
+      for (const v of vars) prev.style.setProperty(v, v === '--sable-clair' ? t.value + '22' : t.value);
+    }
+    const ft = form.querySelector('[name=police_titres]'), fx = form.querySelector('[name=police_texte]');
+    if (ft) prev.style.setProperty('--f-display', '"' + ft.value + '",system-ui,sans-serif');
+    if (fx) prev.style.setProperty('--f-body', '"' + fx.value + '",system-ui,sans-serif');
+  };
+  form.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.colorFor) { const x = form.querySelector('[name="' + t.dataset.colorFor + '"]'); if (x) x.value = t.value.toUpperCase(); }
+    else if (t.dataset.brand && ok(t.value)) { const x = form.querySelector('[data-color-for="' + t.dataset.brand + '"]'); if (x) x.value = t.value; }
+    apply();
+  });
+  form.querySelector('[data-brand-reset]')?.addEventListener('click', e => {
+    const vals = JSON.parse(e.currentTarget.dataset.brandReset);
+    for (const [k, v] of Object.entries(vals)) {
+      const t = form.querySelector('[name="' + k + '"]'), c = form.querySelector('[data-color-for="' + k + '"]');
+      if (t) t.value = v; if (c) c.value = v;
+    }
+    apply();
+  });
+  apply();
+})();
