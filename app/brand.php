@@ -6,8 +6,8 @@ const BRAND_DIR = 'branding';                  // sous STORAGE
 const BRAND_MAX_BYTES = 1048576;               // 1 Mo par image
 const BRAND_MIMES = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'];
 
-/** Couleurs de départ d'une nouvelle installation (modifiables dans Paramètres → Identité). */
-const BRAND_DEFAUT = ['couleur_principale' => '#1F6F5C', 'couleur_secondaire' => '#8FB8AA', 'couleur_texte' => '#16302B', 'couleur_fond' => '#F4F6F4',
+/** Couleurs de départ d'une nouvelle installation : charte Yesmou (vert profond, émeraude, crème). Modifiables dans Paramètres → Identité. */
+const BRAND_DEFAUT = ['couleur_principale' => '#0F4C45', 'couleur_secondaire' => '#1FA37A', 'couleur_texte' => '#0F4C45', 'couleur_fond' => '#FAF8F3',
     'police_titres' => 'Poppins', 'police_texte' => 'Inter'];
 
 /** Polices proposées (Google Fonts) : nom → [graisses à charger, famille de secours]. */
@@ -18,6 +18,8 @@ const POLICES = [
     'Tajawal' => ['400;500;700;800', 'sans-serif'], 'Playfair Display' => ['600;700', 'serif'], 'Lora' => ['500;600;700', 'serif'],
     'Merriweather' => ['400;700;900', 'serif'], 'Amiri' => ['400;700', 'serif'],
 ];
+/** Valeurs exactes de la charte Yesmou : utilisées telles quelles tant que l'institut garde les 4 couleurs de départ. */
+const BRAND_CHARTE = ['brun-2' => '#147A5A', 'sable-clair' => '#E3F2EC', 'line' => '#E4DFD3', 'soft' => '#F4F1E8', 'muted' => '#58665F', 'focus' => '#178A66', 'accent-ink' => '#FAF8F3'];
 /** Variables CSS calculées (et qu'on peut fixer une à une dans « couleurs_avancees »). */
 const BRAND_VARS = ['brun', 'brun-2', 'sable', 'sable-clair', 'bg', 'surface', 'ink', 'muted', 'line', 'soft', 'accent', 'accent-ink', 'focus'];
 
@@ -69,6 +71,7 @@ function brand_tokens(?array $base = null): array
         'muted' => ensure_contrast(mix($b['t'], $accent, 0.5), $white, 4.5, $b['t']), 'line' => mix($b['s'], $white, 0.75), 'soft' => mix($b['f'], $white, 0.5),
         'accent' => $accent, 'accent-ink' => contrast($accent, $white) >= 4.5 ? $white : '#111111', 'focus' => $b['s'],
     ];
+    if (strtoupper($b['p'] . $b['s'] . $b['t'] . $b['f']) === strtoupper(BRAND_DEFAUT['couleur_principale'] . BRAND_DEFAUT['couleur_secondaire'] . BRAND_DEFAUT['couleur_texte'] . BRAND_DEFAUT['couleur_fond'])) $tok = BRAND_CHARTE + $tok;
     if ($base === null) {
         $adv = json_decode((string) setting('couleurs_avancees', ''), true);
         if (is_array($adv)) foreach ($adv as $k => $v) if (in_array($k, BRAND_VARS, true) && hex_ok($v)) $tok[$k] = strtoupper($v);
