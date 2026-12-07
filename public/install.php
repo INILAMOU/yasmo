@@ -60,12 +60,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$blocking) {
 }
 $guessUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? '') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/');
 ?><!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Installation · <?= PRODUCT_NAME ?></title>
-<link rel="icon" href="assets/yasmo/yasmo-icone-app-32.png">
+<link rel="icon" href="assets/yesmou/yesmou-icone-app-32.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&family=Inter:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="assets/app.css">
 <style>:root{--brun:#0F4C45;--accent:#0F4C45;--accent-ink:#FAF8F3;--brun-2:#147A5A;--sable:#1FA37A;--sable-clair:#E3F2EC;--bg:#FAF8F3;--ink:#0F4C45;--muted:#58665F;--line:#E4DFD3;--focus:#178A66;
 --f-display:"Poppins",system-ui,sans-serif;--f-body:"Inter",system-ui,sans-serif}</style></head>
 <body><div class="login" style="place-items:start center"><div class="box" style="max-width:760px;text-align:left">
-<img src="assets/yasmo/yasmo-logo-horizontal-clair.svg" alt="<?= PRODUCT_NAME ?>" style="width:200px">
+<img src="assets/yesmou/yesmou-logo-horizontal-clair.svg" alt="<?= PRODUCT_NAME ?>" style="width:200px">
 <h2>Installation de <?= PRODUCT_NAME ?></h2>
 <div class="tbl-wrap"><table><tbody><?php foreach ($checks as [$l, $ok, $d]): ?><tr><td><?= e($l) ?><br><span class="muted small"><?= e($d) ?></span></td><td class="r"><?= $ok ? '<span class="pill p-ok">OK</span>' : '<span class="pill p-bad">À corriger</span>' ?></td></tr><?php endforeach ?></tbody></table></div>
 <?php if ($blocking): ?><div class="flash bad">Corrigez les points en rouge (cPanel → Sélectionner une version de PHP → Extensions), puis rechargez la page.</div><?php else: ?>
@@ -74,7 +74,7 @@ $guessUrl = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' :
 <form method="post" class="form" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr))">
   <div class="wide eyebrow">Base de données (cPanel → Bases de données MySQL)</div>
   <label class="f">Serveur<input name="db_host" value="<?= e($_POST['db_host'] ?? 'localhost') ?>"></label>
-  <label class="f">Nom de la base<input name="db_name" required value="<?= e($_POST['db_name'] ?? '') ?>" placeholder="moncompte_yasmo"></label>
+  <label class="f">Nom de la base<input name="db_name" required value="<?= e($_POST['db_name'] ?? '') ?>" placeholder="moncompte_yesmou"></label>
   <label class="f">Utilisateur<input name="db_user" required value="<?= e($_POST['db_user'] ?? '') ?>"></label>
   <label class="f">Mot de passe<input name="db_pass" type="password"></label>
   <div class="wide eyebrow">Votre institut</div>

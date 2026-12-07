@@ -1,10 +1,10 @@
-# Yasmo (يسمو)
+# Yesmou (يسمو)
 
 Application de gestion pour petits instituts en ligne : demandes d'inscription, enseignants et disponibilités, planning, séances,
 forfaits et paiements, salaires, espaces enseignant et famille, messages WhatsApp prêts à envoyer.
 
 PHP 8.1+, MariaDB (SQLite pour les tests), sans framework. Chaque institut règle son identité (nom, logo, couleurs, devise, fuseau,
-vocabulaire, messages) dans **Paramètres → Identité** ; la marque Yasmo n'apparaît que sur les écrans du produit.
+vocabulaire, messages) dans **Paramètres → Identité** ; la marque Yesmou n'apparaît que sur les écrans du produit.
 
 ## État
 
@@ -32,7 +32,7 @@ Le dépôt ne contient jamais `config.php` ni les données (`storage/`).
 
 ## Marque
 
-`docs/marque/CHARTE.md` et `tokens.json` ; fichiers dans `public/assets/yasmo/`, à utiliser tels quels.
+`docs/marque/CHARTE.md` et `tokens.json` ; fichiers dans `public/assets/yesmou/`, à utiliser tels quels.
 
 ## Plusieurs instituts
 

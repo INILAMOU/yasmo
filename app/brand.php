@@ -156,7 +156,7 @@ function brand_head(): string
     $t = brand_setting('police_titres'); $x = brand_setting('police_texte');
     $css .= '--f-display:' . font_stack($t) . ';--f-body:' . font_stack($x) . ';';
     $icon = brand_logo_url('logo_carre') ?? brand_logo_url('logo');
-    return ($icon ? '<link rel="icon" href="' . e($icon) . '">' : '<link rel="icon" href="assets/yasmo/yasmo-icone-app-32.png">') . "\n"
+    return ($icon ? '<link rel="icon" href="' . e($icon) . '">' : '<link rel="icon" href="assets/yesmou/yesmou-icone-app-32.png">') . "\n"
         . '<link rel="preconnect" href="https://fonts.googleapis.com">' . "\n"
         . '<link rel="stylesheet" href="' . e(brand_fonts_url([$t, $x])) . '">' . "\n"
         . '<style>:root{' . $css . '}</style>' . "\n"

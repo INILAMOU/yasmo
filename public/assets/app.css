@@ -1,4 +1,4 @@
-/* Yasmo — valeurs de départ (vert profond, émeraude, or, crème). Chaque institut les remplace dans Paramètres → Identité
+/* Yesmou — valeurs de départ (vert profond, émeraude, or, crème). Chaque institut les remplace dans Paramètres → Identité
    (brand_head() injecte ses couleurs et polices). Mise en page : rail de modules à gauche (bandeau défilant sur téléphone), zone de travail à droite. */
 :root{
   --brun:#0F4C45; --brun-2:#147A5A; --sable:#1FA37A; --sable-clair:#E3F2EC;
@@ -340,8 +340,8 @@ nav.rail a[aria-current="page"]{background:var(--bg);color:var(--brun);border-ra
 nav.rail .badge{background:var(--henne);color:var(--brun)}
 .rail-foot{border-top:1px solid rgba(255,255,255,.14);display:flex;flex-direction:column;align-items:center;gap:6px;color:#E4DFD3;font:600 .9rem var(--f-display)}
 .rail-foot img.chip{background:var(--bg);padding:6px 10px;border-radius:10px;width:auto;max-width:150px;max-height:64px;opacity:1}
-.rail-foot .powered{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:.7rem;color:#D5CEBD}
-.rail-foot .powered img{width:14px;height:14px}
+.rail-foot .powered{display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:.8rem;color:#D5CEBD}
+.rail-foot .powered img{width:24px;height:24px}
 @media (max-width:760px){nav.rail{background:var(--brun);position:fixed;top:var(--top-h,58px);left:0;right:0;max-height:calc(100dvh - var(--top-h,58px))}nav.rail a{color:#F7F4EC}}
 
 /* tableau de bord */

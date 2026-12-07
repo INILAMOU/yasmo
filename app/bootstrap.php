@@ -6,7 +6,7 @@ define('APP', ROOT . '/app');
 require APP . '/tenant.php';
 tenant_early_boot();   // mode « plusieurs instituts » : choisit l'institut selon l'adresse, avant de fixer le dossier de fichiers
 define('STORAGE', tenant_storage() ?? (getenv('YASMO_STORAGE') ?: ROOT . '/storage'));
-const PRODUCT_NAME = 'Yasmo';        // le logiciel ; le nom de l'institut est un réglage (institut())
+const PRODUCT_NAME = 'Yesmou';       // le logiciel ; le nom de l'institut est un réglage (institut())
 const APP_VERSION = '2026.12.2.1';   // numéro de version du produit, augmenté à chaque livraison
 date_default_timezone_set('UTC');   // remplacé par le fuseau de l'institut dès que la base est lisible (apply_timezone)
 mb_internal_encoding('UTF-8');

@@ -1,10 +1,10 @@
 <?php
 /* Tâche quotidienne (cPanel → Tâches cron, une fois par nuit) :
-   php /home/VOTRE_COMPTE/yasmo/cron.php
+   php /home/VOTRE_COMPTE/yesmou/cron.php
    - sauvegarde complète de la base et des fichiers (gardée 30 jours, hors du dossier public)
    - nettoyage des tentatives de connexion
    Rappels de cours sur les téléphones (cPanel → Tâches cron, toutes les 5 minutes) :
-   php /home/VOTRE_COMPTE/yasmo/cron.php rappels */
+   php /home/VOTRE_COMPTE/yesmou/cron.php rappels */
 declare(strict_types=1);
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Réservé aux tâches planifiées.'); }
 require __DIR__ . '/app/bootstrap.php';

@@ -139,7 +139,7 @@ function seed_defaults(): void
     try { if (function_exists('seed_roles')) seed_roles(); } catch (Throwable $e) { }
 }
 
-/** Version du schéma Yasmo. Une nouvelle installation crée directement toutes les tables ; chaque évolution future ajoutera ici une étape numérotée. */
+/** Version du schéma Yesmou. Une nouvelle installation crée directement toutes les tables ; chaque évolution future ajoutera ici une étape numérotée. */
 const SCHEMA_VERSION = 1;
 
 /** Met à jour la base d'un institut (ne fait rien si elle est déjà à jour). */

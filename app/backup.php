@@ -79,7 +79,7 @@ function backup_set(string $motif = 'nuit'): array
     try {
         $gz = gzopen($part, 'wb6');
         $driver = config('db')['driver'] ?? 'mysql';
-        gzwrite($gz, "-- Sauvegarde Yasmo " . date('c') . "\n-- driver: $driver\n-- schema: " . (int) setting('schema_version', '1') . "\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
+        gzwrite($gz, "-- Sauvegarde Yesmou " . date('c') . "\n-- driver: $driver\n-- schema: " . (int) setting('schema_version', '1') . "\nSET NAMES utf8mb4;\nSET FOREIGN_KEY_CHECKS=0;\n");
         $pdo = db();
         foreach (array_keys(schema()) as $table) {
             gzwrite($gz, "\nDELETE FROM `$table`;\n");
